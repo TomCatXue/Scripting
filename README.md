@@ -24,6 +24,7 @@
 | <img src="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Loon.png" height="20" /> | **[MutePanel](./MutePanel)** | 哑巴面板（DashBoard-Kit 聚合看板套件）：模块化聚合看板，长按切换类型。涵盖 Media Nexus、AI 配额/用量求和（DeepSeek / WorkBuddy / Codex / Antigravity）、黄金行情、Loon 流量、2x2 Bento 栅格 | `Small / Medium / Large` · 静默刷新 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/MutePanel)** / **[说明](./MutePanel/README.md)** |
 | <img src="https://weibo.com/favicon.ico" height="20" /> | **[Weibo](./Weibo)** | 微博热搜小组件 + 热搜原生浏览应用：实时热搜榜（热度角标、前 3 高亮）、深链直达微博国际版 / H5、应用内热搜列表下拉刷新与搜索 WebView 深色适配 | `Small / Medium / Large` · 原生跳转 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/Weibo)** / **[说明](./Weibo/README.md)** |
 | <img src="https://usemagpie.ai/favicon.ico" height="20" /> | **[DailyAIBill](./DailyAIBill)** | 每日 AI 账单：把 magpie 记录的 AI 用量打印成小票。总费用、请求/错误、Token 与缓存命中、连续使用天数，AGENT → 模型两级费用明细与堆叠占比。可配预算进度与汇率 | `Small / Medium / Large` · 小票质感 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/DailyAIBill)** / **[说明](./DailyAIBill/README.md)** |
+|  | **[CTExcel](./CTExcel)** | CTExcel（中国电信欧洲）套餐余量小组件：仪表盘 / 健身圆环 / 极简无框三种风格、液态玻璃与深浅色自适应、手机号中间三位脱敏开关、验证码自动识别登录与后台续期 | `Small / Medium / Large` · 锁屏组件 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/CTExcel)** / **[说明](./CTExcel/README.md)** |
 
 ## 目录结构
 
@@ -82,6 +83,15 @@ Scripting/
     ├── theme.ts       # 小票配色与字号常量
     ├── global.d.ts    # Scripting 全局运行时类型补全
     └── README.md      # 配置与已知边界说明
+└── CTExcel/           # 脚本 5：CTExcel 套餐余量
+    ├── script.json    # 项目配置（含订阅 remoteResource、图标、版本）
+    ├── index.tsx      # App 内入口（设置页）
+    ├── settings.tsx   # 设置页（账号登录/脱敏开关/风格与配色/三尺寸预览）
+    ├── widget.tsx     # 小组件入口（缓存/后台续期/风格参数解析）
+    ├── ui.tsx         # 风格一仪表盘 / 风格二健身圆环 / 风格四极简无框及锁屏视图
+    ├── shared.ts      # 数据层（请求/Cookie/OCR/设置/手机号格式化与脱敏）
+    ├── crypto.ts      # CTExcel 登录请求加密（AES-CBC / RSA / HMAC-SHA256）
+    └── README.md      # 功能与订阅说明
 ```
 
 ## 订阅方式
