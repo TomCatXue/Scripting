@@ -25,6 +25,7 @@
 | <img src="https://weibo.com/favicon.ico" height="20" /> | **[Weibo](./Weibo)** | 微博热搜小组件 + 热搜原生浏览应用：实时热搜榜（热度角标、前 3 高亮）、深链直达微博国际版 / H5、应用内热搜列表下拉刷新与搜索 WebView 深色适配 | `Small / Medium / Large` · 原生跳转 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/Weibo)** / **[说明](./Weibo/README.md)** |
 | <img src="https://usemagpie.ai/favicon.ico" height="20" /> | **[DailyAIBill](./DailyAIBill)** | 每日 AI 账单：把 magpie 记录的 AI 用量打印成小票。总费用、请求/错误、Token 与缓存命中、连续使用天数，AGENT → 模型两级费用明细与堆叠占比。可配预算进度与汇率 | `Small / Medium / Large` · 小票质感 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/DailyAIBill)** / **[说明](./DailyAIBill/README.md)** |
 |  | **[CTExcel](./CTExcel)** | CTExcel（中国电信欧洲）套餐余量小组件：仪表盘 / 健身圆环 / 极简无框三种风格、液态玻璃与深浅色自适应、手机号中间三位脱敏开关、验证码自动识别登录与后台续期 | `Small / Medium / Large` · 锁屏组件 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/CTExcel)** / **[说明](./CTExcel/README.md)** |
+| 📦 | **[ParcelPal](./ParcelPal)** | 包裹助手：自动同步淘宝 / 菜鸟 / 京东 / 拼多多 / 丰巢 / 唯品会 / 得物快递与取件码，支持驿站匹配、位置提醒、实时活动、小组件刷新与快捷指令识别 | `Small / Medium / Large` · 锁屏与实时活动 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/ParcelPal)** / **[说明](./ParcelPal/README.md)** |
 
 ## 目录结构
 
@@ -92,6 +93,18 @@ Scripting/
     ├── shared.ts      # 数据层（请求/Cookie/OCR/设置/手机号格式化与脱敏）
     ├── crypto.ts      # CTExcel 登录请求加密（AES-CBC / RSA / HMAC-SHA256）
     └── README.md      # 功能与订阅说明
+└── ParcelPal/         # 脚本 6：包裹助手
+    ├── script.json    # 项目配置（含订阅 remoteResource、图标、版本）
+    ├── index.tsx      # App 内入口（Tab 与面板编排）
+    ├── store.ts       # 本地存储、驿站匹配、小组件快照与签收自愈
+    ├── kdniao.ts      # 快递鸟查询与后台刷新
+    ├── platforms.ts   # 平台授权状态与开关
+    ├── widget.tsx     # 桌面与锁屏小组件入口
+    ├── widgetData.ts  # 小组件快照读取
+    ├── ui/            # 页面与交互组件（取件/包裹/统计/设置/查单）
+    ├── utils/         # 各平台同步、解析、提醒与小组件调度
+    ├── tests/         # 签收状态判定与同步回归测试
+    └── README.md      # 功能与开发说明
 ```
 
 ## 订阅方式
@@ -116,6 +129,9 @@ node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/wb_direct.test
 node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/data.test.ts"
 node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/render.test.ts"
 node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/entry.test.ts"
+
+# 运行 ParcelPal 签收状态与同步回归测试
+node --import "./ParcelPal/tests/register.mjs" "./ParcelPal/tests/signed_status.test.ts"
 ```
 
 ## License
