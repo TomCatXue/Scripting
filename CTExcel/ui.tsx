@@ -18,7 +18,7 @@ import type { Bundle, Settings, WidgetAppearance, WidgetStyle } from "./shared"
 import { daysLeftText, fmtGB, formatPhone, resolveWidgetStyle } from "./shared"
 
 /* -------------------------------------------------------------------------- */
-/*  Palette & dynamic light/dark system (no Device.colorScheme dependency)    */
+/*  Apple iOS semantic palette (pure black dark mode, crisp white light mode) */
 /* -------------------------------------------------------------------------- */
 
 const dynamic = (light: Color, dark: Color): DynamicShapeStyle => ({ light, dark })
@@ -37,143 +37,133 @@ function isTransparentWidget(): boolean {
 
 type PaletteColor = ShapeStyle | DynamicShapeStyle
 
-type AccentSpec = {
-  light: Color
-  dark: Color
-  /** Balanced mid-tone hex readable on both light and dark cards inside static SVG. */
-  svg: string
-}
-
-const ACCENT_MAP: Record<string, AccentSpec> = {
-  "#FF9F0A": { light: "#D97706", dark: "#FF9F0A", svg: "#F59E0B" },
-  "#0A84FF": { light: "#0066CC", dark: "#0A84FF", svg: "#0A84FF" },
-  "#30D158": { light: "#15803D", dark: "#30D158", svg: "#22C55E" },
-  "#FF375F": { light: "#E11D48", dark: "#FF375F", svg: "#F43F5E" },
-  "#BF5AF2": { light: "#7E22CE", dark: "#BF5AF2", svg: "#A855F7" },
-  "#64D2FF": { light: "#0284C7", dark: "#38BDF8", svg: "#0EA5E9" },
-}
-
-const WARN_SPEC: AccentSpec = { light: "#DC2626", dark: "#FF453A", svg: "#EF4444" }
-const EU_SPEC: AccentSpec = { light: "#0284C7", dark: "#38BDF8", svg: "#0EA5E9" }
-const VOICE_SPEC: AccentSpec = { light: "#16A34A", dark: "#34D399", svg: "#10B981" }
-
-function hexToRgba(hex: string, alpha: number): Color {
-  const m = /^#?([\da-f]{6})$/i.exec(String(hex).trim())
-  if (!m) return hex as Color
-  const n = parseInt(m[1], 16)
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})` as Color
-}
-
-function mixHex(fgHex: string, bgHex: string, fgWeight: number): Color {
-  const parse = (h: string) => {
-    const m = /^#?([\da-f]{6})$/i.exec(String(h).trim())
-    if (!m) return null
-    const n = parseInt(m[1], 16)
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-  }
-  const fg = parse(fgHex)
-  const bg = parse(bgHex)
-  if (!fg || !bg) return fgHex as Color
-  const w = Math.max(0, Math.min(1, fgWeight))
-  const c = (i: number) => Math.round(fg[i] * w + bg[i] * (1 - w)).toString(16).padStart(2, "0")
-  return `#${c(0)}${c(1)}${c(2)}` as Color
-}
-
-function resolveSpecColor(spec: AccentSpec, appearance: WidgetAppearance): PaletteColor {
-  if (appearance === "light") return spec.light
-  if (appearance === "dark") return spec.dark
-  return dynamic(spec.light, spec.dark)
-}
-
-function softTint(spec: AccentSpec, appearance: WidgetAppearance, lightAlpha = 0.13, darkAlpha = 0.22): PaletteColor {
-  const l = hexToRgba(String(spec.light), lightAlpha)
-  const d = hexToRgba(String(spec.dark), darkAlpha)
-  if (appearance === "light") return l
-  if (appearance === "dark") return d
-  return dynamic(l, d)
-}
+// Balanced mid-tone iOS hues for static SVG arcs/rings (high contrast on both #F2F2F7 and #1C1C1E).
+const SVG_BLUE = "#007AFF"
+const SVG_CYAN = "#0099DB"
+const SVG_GREEN = "#28CD41"
+const SVG_ORANGE = "#FF9500"
+const SVG_RED = "#FF3B30"
 
 type ThemePalette = {
   transparent: boolean
   appearance: WidgetAppearance
-  text: PaletteColor
-  sub: PaletteColor
-  faint: PaletteColor
+  bg: any
   card: PaletteColor
-  heroCard: PaletteColor
   pill: PaletteColor
   track: PaletteColor
   hairline: PaletteColor
-  accent: PaletteColor
-  accentSoft: PaletteColor
-  accentSvg: string
-  eu: PaletteColor
-  euSvg: string
-  voice: PaletteColor
-  voiceSvg: string
-  warn: PaletteColor
-  warnSoft: PaletteColor
-  warnSvg: string
-  bg: any
+  text: PaletteColor
+  sub: PaletteColor
+  faint: PaletteColor
+  blue: PaletteColor
+  cyan: PaletteColor
+  green: PaletteColor
+  orange: PaletteColor
+  orangeSoft: PaletteColor
+  red: PaletteColor
+  redSoft: PaletteColor
 }
 
-function buildPalette(settings: Pick<Settings, "accentColor" | "widgetAppearance">): ThemePalette {
+function buildPalette(appearanceInput: WidgetAppearance = "auto"): ThemePalette {
   const appearance: WidgetAppearance =
-    settings.widgetAppearance === "light" || settings.widgetAppearance === "dark"
-      ? settings.widgetAppearance
-      : "auto"
+    appearanceInput === "light" || appearanceInput === "dark" ? appearanceInput : "auto"
   const transparent = isTransparentWidget()
 
-  const pick = (light: Color, dark: Color): PaletteColor =>
-    appearance === "light" ? light : appearance === "dark" ? dark : dynamic(light, dark)
-
-  const key = String(settings.accentColor || "#FF9F0A").toUpperCase()
-  const accentSpec: AccentSpec = ACCENT_MAP[key] ?? {
-    light: settings.accentColor,
-    dark: settings.accentColor,
-    svg: String(settings.accentColor),
-  }
+  const pick = (autoVal: PaletteColor, lightVal: Color, darkVal: Color): PaletteColor =>
+    appearance === "light" ? lightVal : appearance === "dark" ? darkVal : autoVal
 
   const bg = transparent
     ? ("clear" as Color)
-    : pick("#F2F4F8", "#11131A")
+    : appearance === "light"
+      ? ("#FFFFFF" as Color)
+      : appearance === "dark"
+        ? ("#000000" as Color)
+        : ("systemBackground" as Color)
+
+  const card = transparent
+    ? pick(
+        dynamic("rgba(255,255,255,0.58)", "rgba(28,28,30,0.62)"),
+        "rgba(255,255,255,0.58)",
+        "rgba(28,28,30,0.62)"
+      )
+    : pick("secondarySystemBackground", "#F2F2F7", "#1C1C1E")
+
+  const pill = transparent
+    ? pick(
+        dynamic("rgba(255,255,255,0.72)", "rgba(44,44,46,0.68)"),
+        "rgba(255,255,255,0.72)",
+        "rgba(44,44,46,0.68)"
+      )
+    : pick(
+        dynamic("rgba(120,120,128,0.12)", "rgba(120,120,128,0.24)"),
+        "rgba(120,120,128,0.12)",
+        "#2C2C2E"
+      )
+
+  const track = transparent
+    ? pick(
+        dynamic("rgba(120,120,128,0.22)", "rgba(120,120,128,0.34)"),
+        "rgba(120,120,128,0.22)",
+        "rgba(120,120,128,0.34)"
+      )
+    : pick(
+        dynamic("rgba(120,120,128,0.16)", "rgba(120,120,128,0.30)"),
+        "rgba(120,120,128,0.16)",
+        "#2C2C2E"
+      )
+
+  const hairline = transparent
+    ? pick(
+        dynamic("rgba(60,60,67,0.20)", "rgba(255,255,255,0.18)"),
+        "rgba(60,60,67,0.20)",
+        "rgba(255,255,255,0.18)"
+      )
+    : pick("separator", "rgba(60,60,67,0.22)", "rgba(84,84,88,0.65)")
 
   return {
     transparent,
     appearance,
-    text: pick(transparent ? "#111114" : "#0F172A", "#FFFFFF"),
-    sub: pick(transparent ? "#2E2E36" : "#475569", transparent ? "rgba(235,235,245,0.78)" : "#CBD5E1"),
-    faint: pick(transparent ? "#484852" : "#64748B", transparent ? "rgba(235,235,245,0.54)" : "#94A3B8"),
-    card: pick(
-      transparent ? "rgba(255,255,255,0.54)" : "#FFFFFF",
-      transparent ? "rgba(28,28,34,0.50)" : "#1C1F2B"
-    ),
-    heroCard: transparent
-      ? softTint(accentSpec, appearance, 0.18, 0.26)
-      : pick(mixHex(String(accentSpec.light), "#FFFFFF", 0.11), mixHex(String(accentSpec.dark), "#1C1F2B", 0.22)),
-    pill: pick(
-      transparent ? "rgba(255,255,255,0.68)" : "#E8ECF4",
-      transparent ? "rgba(255,255,255,0.16)" : "#262B3B"
-    ),
-    track: pick(
-      transparent ? "rgba(60,60,67,0.20)" : "#E2E8F0",
-      transparent ? "rgba(255,255,255,0.18)" : "#2B3144"
-    ),
-    hairline: pick(
-      transparent ? "rgba(60,60,67,0.18)" : "#E2E8F0",
-      transparent ? "rgba(255,255,255,0.16)" : "#2B3144"
-    ),
-    accent: resolveSpecColor(accentSpec, appearance),
-    accentSoft: softTint(accentSpec, appearance, 0.14, 0.22),
-    accentSvg: accentSpec.svg,
-    eu: resolveSpecColor(EU_SPEC, appearance),
-    euSvg: EU_SPEC.svg,
-    voice: resolveSpecColor(VOICE_SPEC, appearance),
-    voiceSvg: VOICE_SPEC.svg,
-    warn: resolveSpecColor(WARN_SPEC, appearance),
-    warnSoft: softTint(WARN_SPEC, appearance, 0.14, 0.22),
-    warnSvg: WARN_SPEC.svg,
     bg,
+    card,
+    pill,
+    track,
+    hairline,
+    text: transparent
+      ? pick(dynamic("#000000", "#FFFFFF"), "#000000", "#FFFFFF")
+      : pick("label", "#000000", "#FFFFFF"),
+    sub: transparent
+      ? pick(
+          dynamic("rgba(28,28,30,0.76)", "rgba(235,235,245,0.76)"),
+          "rgba(28,28,30,0.76)",
+          "rgba(235,235,245,0.76)"
+        )
+      : pick("secondaryLabel", "rgba(60,60,67,0.68)", "rgba(235,235,245,0.64)"),
+    faint: transparent
+      ? pick(
+          dynamic("rgba(28,28,30,0.56)", "rgba(235,235,245,0.54)"),
+          "rgba(28,28,30,0.56)",
+          "rgba(235,235,245,0.54)"
+        )
+      : pick(
+          dynamic("rgba(60,60,67,0.46)", "rgba(235,235,245,0.42)"),
+          "rgba(60,60,67,0.46)",
+          "rgba(235,235,245,0.42)"
+        ),
+    blue: pick("systemBlue", "#007AFF", "#0A84FF"),
+    cyan: pick("systemCyan", "#0088CC", "#64D2FF"),
+    green: pick("systemGreen", "#248A3D", "#30D158"),
+    orange: pick("systemOrange", "#C96A00", "#FF9F0A"),
+    orangeSoft: pick(
+      dynamic("rgba(255,149,0,0.14)", "rgba(255,159,10,0.20)"),
+      "rgba(255,149,0,0.14)",
+      "rgba(255,159,10,0.20)"
+    ),
+    red: pick("systemRed", "#D70015", "#FF453A"),
+    redSoft: pick(
+      dynamic("rgba(255,59,48,0.14)", "rgba(255,69,58,0.20)"),
+      "rgba(255,59,48,0.14)",
+      "rgba(255,69,58,0.20)"
+    ),
   }
 }
 
@@ -407,10 +397,6 @@ function Dot({ color, size = 6 }: { color: PaletteColor; size?: number }) {
   return <Capsule fill={color} frame={{ width: size, height: size }} />
 }
 
-/**
- * Fluid progress bar using GeometryReader (same proven pattern as MutePanel),
- * automatically fitting any iPhone width without hardcoding Widget.displaySize.
- */
 function FluidBar({
   value,
   height = 5,
@@ -451,7 +437,17 @@ function Hairline({ color }: { color: PaletteColor }) {
   return <Rectangle fill={color} frame={{ maxWidth: Infinity, height: 0.6 }} />
 }
 
-function DaysPill({ text, color, bg, fontSize = 9.5 }: { text: string; color: PaletteColor; bg: PaletteColor; fontSize?: number }) {
+function DaysPill({
+  text,
+  color,
+  bg,
+  fontSize = 9.5,
+}: {
+  text: string
+  color: PaletteColor
+  bg: PaletteColor
+  fontSize?: number
+}) {
   return (
     <Text
       font={fontSize}
@@ -469,13 +465,14 @@ function DaysPill({ text, color, bg, fontSize = 9.5 }: { text: string; color: Pa
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Style 1: 液态玻璃·仪表盘 (dashboard)                                       */
+/*  Style 1: 仪表盘 (dashboard)                                                */
 /* -------------------------------------------------------------------------- */
 
 function DashboardSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
-  const heroHex = m.isLow ? p.warnSvg : p.accentSvg
-  const daysBg = m.isLow ? p.warnSoft : p.accentSoft
+  const dataColor = m.isLow ? p.red : p.blue
+  const dataHex = m.isLow ? SVG_RED : SVG_BLUE
+  const statusColor = m.isLow ? p.red : p.orange
+  const statusBg = m.isLow ? p.redSoft : p.orangeSoft
 
   return (
     <VStack
@@ -486,12 +483,12 @@ function DashboardSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
-        <Dot color={heroColor} size={6} />
-        <Text font={10.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
+        <Image systemName="antenna.radiowaves.left.and.right" font={10} foregroundStyle={p.blue} />
+        <Text font={11} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
         </Text>
         <Spacer minLength={2} />
-        <DaysPill text={m.daysText} color={heroColor} bg={daysBg} fontSize={8.5} />
+        <DaysPill text={m.daysText} color={statusColor} bg={statusBg} fontSize={9} />
       </HStack>
 
       <Spacer minLength={2} />
@@ -501,55 +498,55 @@ function DashboardSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         fontWeight="semibold"
         fontDesign="monospaced"
         monospacedDigit
-        foregroundStyle={p.text}
+        foregroundStyle={p.sub}
         lineLimit={1}
         minScaleFactor={0.65}
       >
         {m.phone}
       </Text>
 
-      <Spacer minLength={2} />
+      <Spacer minLength={3} />
 
       <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
         <VStack alignment="leading" spacing={1}>
-          <Text font={8.5} fontWeight="medium" foregroundStyle={p.sub} lineLimit={1}>
+          <Text font={9} fontWeight="medium" foregroundStyle={p.sub} lineLimit={1}>
             中英流量
           </Text>
           <HStack alignment="bottom" spacing={2}>
             <Text
-              font={22}
+              font={23}
               fontWeight="bold"
               monospacedDigit
-              foregroundStyle={heroColor}
+              foregroundStyle={p.text}
               lineLimit={1}
               minScaleFactor={0.6}
             >
               {m.dataRemain}
             </Text>
-            <Text font={9.5} fontWeight="semibold" foregroundStyle={p.sub} padding={{ bottom: 2 }}>
+            <Text font={10} fontWeight="semibold" foregroundStyle={p.sub} padding={{ bottom: 2 }}>
               GB
             </Text>
           </HStack>
         </VStack>
         <Spacer minLength={2} />
-        <SemiGauge pct={m.dataPct} color={heroColor} hexColor={heroHex} width={40} fontSize={8.5} />
+        <SemiGauge pct={m.dataPct} color={dataColor} hexColor={dataHex} width={42} fontSize={8.5} />
       </HStack>
 
-      <Spacer minLength={2} />
+      <Spacer minLength={3} />
 
       <HStack
         alignment="center"
         spacing={4}
-        padding={{ top: 4, leading: 7, bottom: 4, trailing: 7 }}
+        padding={{ top: 5, leading: 8, bottom: 5, trailing: 8 }}
         frame={{ maxWidth: Infinity }}
         background={p.card}
         clipShape={{ type: "rect", cornerRadius: 9, style: "continuous" }}
       >
-        <Text font={9.5} fontWeight="bold" monospacedDigit foregroundStyle={p.text} lineLimit={1}>
+        <Text font={10} fontWeight="bold" monospacedDigit foregroundStyle={statusColor} lineLimit={1}>
           {m.balance}
         </Text>
         <Spacer minLength={2} />
-        <Text font={8.5} monospacedDigit foregroundStyle={p.sub} lineLimit={1} minScaleFactor={0.7}>
+        <Text font={9} monospacedDigit foregroundStyle={p.sub} lineLimit={1} minScaleFactor={0.7}>
           {m.hasEu ? `欧${m.euRemain}G · ${m.voiceCompact}` : m.voiceCompact}
         </Text>
       </HStack>
@@ -558,12 +555,13 @@ function DashboardSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 }
 
 function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
-  const heroHex = m.isLow ? p.warnSvg : p.accentSvg
-  const euColor = m.isLow ? p.warn : p.eu
-  const euHex = m.isLow ? p.warnSvg : p.euSvg
-  const voiceColor = m.isLow ? p.warn : p.voice
-  const voiceHex = m.isLow ? p.warnSvg : p.voiceSvg
+  const dataColor = m.isLow ? p.red : p.blue
+  const dataHex = m.isLow ? SVG_RED : SVG_BLUE
+  const euColor = m.isLow ? p.red : p.cyan
+  const euHex = m.isLow ? SVG_RED : SVG_CYAN
+  const voiceColor = m.isLow ? p.red : p.green
+  const voiceHex = m.isLow ? SVG_RED : SVG_GREEN
+  const statusColor = m.isLow ? p.red : p.orange
 
   const gaugeTile = (
     icon: string,
@@ -572,15 +570,14 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
     title: string,
     pct: number,
     val: string,
-    unit: string,
-    isHero = false
+    unit: string
   ) => (
     <VStack
       alignment="center"
       spacing={2}
       padding={{ top: 7, leading: 4, bottom: 7, trailing: 4 }}
       frame={{ maxWidth: Infinity, maxHeight: Infinity }}
-      background={isHero ? p.heroCard : p.card}
+      background={p.card}
       clipShape={{ type: "rect", cornerRadius: 14, style: "continuous" }}
     >
       <HStack alignment="center" spacing={3}>
@@ -597,7 +594,7 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           font={14}
           fontWeight="bold"
           monospacedDigit
-          foregroundStyle={isHero ? col : p.text}
+          foregroundStyle={p.text}
           lineLimit={1}
           minScaleFactor={0.6}
         >
@@ -621,7 +618,7 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
-        <Dot color={heroColor} size={6} />
+        <Image systemName="antenna.radiowaves.left.and.right" font={10.5} foregroundStyle={p.blue} />
         <Text font={11.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
         </Text>
@@ -652,9 +649,6 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       </HStack>
 
       <HStack alignment="center" spacing={6} frame={{ maxWidth: Infinity, maxHeight: Infinity }}>
-        {gaugeTile("wifi", heroColor, heroHex, "中英流量", m.dataPct, m.dataRemain, "GB", true)}
-        {gaugeTile("globe", euColor, euHex, "欧盟漫游", m.euPct, m.euRemain, m.hasEu ? "GB" : "")}
-        {gaugeTile("phone.fill", voiceColor, voiceHex, "英国语音", m.voicePct, m.voiceValue, m.voiceUnitShort)}
         <VStack
           alignment="center"
           spacing={2}
@@ -664,7 +658,7 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           clipShape={{ type: "rect", cornerRadius: 14, style: "continuous" }}
         >
           <HStack alignment="center" spacing={3}>
-            <Image systemName="sterlingsign.circle.fill" font={9} foregroundStyle={heroColor} />
+            <Image systemName="sterlingsign.circle.fill" font={9} foregroundStyle={statusColor} />
             <Text font={9} fontWeight="medium" foregroundStyle={p.sub} lineLimit={1}>
               余额
             </Text>
@@ -674,10 +668,13 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
             {m.balance}
           </Text>
           <Spacer minLength={2} />
-          <Text font={9} fontWeight="semibold" monospacedDigit foregroundStyle={heroColor} lineLimit={1} minScaleFactor={0.7}>
+          <Text font={9} fontWeight="semibold" monospacedDigit foregroundStyle={statusColor} lineLimit={1} minScaleFactor={0.7}>
             {m.daysText}
           </Text>
         </VStack>
+        {gaugeTile("wifi", dataColor, dataHex, "中英流量", m.dataPct, m.dataRemain, "GB")}
+        {gaugeTile("globe", euColor, euHex, "欧盟漫游", m.euPct, m.euRemain, m.hasEu ? "GB" : "")}
+        {gaugeTile("phone.fill", voiceColor, voiceHex, "英国语音", m.voicePct, m.voiceValue, m.voiceUnitShort)}
       </HStack>
 
       <HStack
@@ -688,7 +685,7 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         background={p.card}
         clipShape={{ type: "rect", cornerRadius: 10, style: "continuous" }}
       >
-        <Image systemName="sparkles" font={8.5} foregroundStyle={heroColor} />
+        <Image systemName="sparkles" font={8.5} foregroundStyle={statusColor} />
         <Text font={9.5} fontWeight="semibold" monospacedDigit foregroundStyle={p.text} lineLimit={1} minScaleFactor={0.75}>
           {`日均 ${m.dailyAvg}`}
         </Text>
@@ -699,8 +696,11 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           {`短信 ${m.sms}`}
         </Text>
         <Spacer minLength={4} />
-        <Text font={9.5} monospacedDigit foregroundStyle={p.faint} lineLimit={1}>
-          {`到期 ${m.expireShort} · ${m.clock}`}
+        <Text font={9.5} fontWeight="semibold" monospacedDigit foregroundStyle={statusColor} lineLimit={1}>
+          {`到期 ${m.expireShort}`}
+        </Text>
+        <Text font={9} monospacedDigit foregroundStyle={p.faint} lineLimit={1}>
+          {m.clock}
         </Text>
       </HStack>
     </VStack>
@@ -708,12 +708,13 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 }
 
 function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
-  const heroHex = m.isLow ? p.warnSvg : p.accentSvg
-  const euColor = m.isLow ? p.warn : p.eu
-  const euHex = m.isLow ? p.warnSvg : p.euSvg
-  const voiceColor = m.isLow ? p.warn : p.voice
-  const voiceHex = m.isLow ? p.warnSvg : p.voiceSvg
+  const dataColor = m.isLow ? p.red : p.blue
+  const dataHex = m.isLow ? SVG_RED : SVG_BLUE
+  const euColor = m.isLow ? p.red : p.cyan
+  const euHex = m.isLow ? SVG_RED : SVG_CYAN
+  const voiceColor = m.isLow ? p.red : p.green
+  const voiceHex = m.isLow ? SVG_RED : SVG_GREEN
+  const statusColor = m.isLow ? p.red : p.orange
 
   const bigCard = (
     icon: string,
@@ -723,15 +724,14 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
     pct: number,
     val: string,
     unit: string,
-    sub: string,
-    isHero = false
+    sub: string
   ) => (
     <VStack
       alignment="center"
       spacing={3}
       padding={{ top: 10, leading: 6, bottom: 10, trailing: 6 }}
       frame={{ maxWidth: Infinity, maxHeight: Infinity }}
-      background={isHero ? p.heroCard : p.card}
+      background={p.card}
       clipShape={{ type: "rect", cornerRadius: 16, style: "continuous" }}
     >
       <HStack alignment="center" spacing={4}>
@@ -748,7 +748,7 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           font={18}
           fontWeight="bold"
           monospacedDigit
-          foregroundStyle={isHero ? col : p.text}
+          foregroundStyle={p.text}
           lineLimit={1}
           minScaleFactor={0.6}
         >
@@ -775,7 +775,7 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
-        <Dot color={heroColor} size={7} />
+        <Image systemName="antenna.radiowaves.left.and.right" font={11.5} foregroundStyle={p.blue} />
         <Text font={12.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
         </Text>
@@ -805,6 +805,28 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           background={p.card}
           clipShape={{ type: "rect", cornerRadius: 15, style: "continuous" }}
         >
+          <HStack alignment="center" spacing={4}>
+            <Image systemName="sterlingsign.circle.fill" font={10} foregroundStyle={statusColor} />
+            <Text font={10} fontWeight="medium" foregroundStyle={p.sub} lineLimit={1}>
+              {`账户余额 · ${m.renewText}`}
+            </Text>
+          </HStack>
+          <Text font={23} fontWeight="bold" monospacedDigit foregroundStyle={p.text} lineLimit={1} minScaleFactor={0.6}>
+            {m.balance}
+          </Text>
+          <Text font={9.5} monospacedDigit foregroundStyle={p.faint} lineLimit={1}>
+            {m.priceText || `短信 ${m.sms}`}
+          </Text>
+        </VStack>
+
+        <VStack
+          alignment="leading"
+          spacing={3}
+          padding={{ top: 10, leading: 12, bottom: 10, trailing: 12 }}
+          frame={{ maxWidth: Infinity }}
+          background={p.card}
+          clipShape={{ type: "rect", cornerRadius: 15, style: "continuous" }}
+        >
           <Text font={10} fontWeight="medium" foregroundStyle={p.sub} lineLimit={1}>
             当前号码
           </Text>
@@ -819,36 +841,14 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           >
             {m.phone}
           </Text>
-          <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={heroColor} lineLimit={1} minScaleFactor={0.7}>
+          <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={statusColor} lineLimit={1} minScaleFactor={0.7}>
             {`${m.daysText} · ${m.expireDate}`}
-          </Text>
-        </VStack>
-
-        <VStack
-          alignment="leading"
-          spacing={3}
-          padding={{ top: 10, leading: 12, bottom: 10, trailing: 12 }}
-          frame={{ maxWidth: Infinity }}
-          background={p.card}
-          clipShape={{ type: "rect", cornerRadius: 15, style: "continuous" }}
-        >
-          <HStack alignment="center" spacing={4}>
-            <Image systemName="sterlingsign.circle.fill" font={10} foregroundStyle={heroColor} />
-            <Text font={10} fontWeight="medium" foregroundStyle={p.sub} lineLimit={1}>
-              {`账户余额 · ${m.renewText}`}
-            </Text>
-          </HStack>
-          <Text font={23} fontWeight="bold" monospacedDigit foregroundStyle={p.text} lineLimit={1} minScaleFactor={0.6}>
-            {m.balance}
-          </Text>
-          <Text font={9.5} monospacedDigit foregroundStyle={p.faint} lineLimit={1}>
-            {m.priceText || `短信 ${m.sms}`}
           </Text>
         </VStack>
       </HStack>
 
       <HStack alignment="center" spacing={8} frame={{ maxWidth: Infinity, maxHeight: Infinity }}>
-        {bigCard("wifi", heroColor, heroHex, "中英流量", m.dataPct, m.dataRemain, "GB", `共 ${m.dataTotal} GB`, true)}
+        {bigCard("wifi", dataColor, dataHex, "中英流量", m.dataPct, m.dataRemain, "GB", `共 ${m.dataTotal} GB`)}
         {bigCard(
           "globe",
           euColor,
@@ -875,11 +875,11 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
             中英流量使用进度
           </Text>
           <Spacer minLength={4} />
-          <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={heroColor} lineLimit={1}>
+          <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={dataColor} lineLimit={1}>
             {`${m.dataRemain} / ${m.dataTotal} GB (${Math.round(m.dataPct * 100)}%)`}
           </Text>
         </HStack>
-        <FluidBar value={m.dataPct} height={6} tint={heroColor} track={p.track} />
+        <FluidBar value={m.dataPct} height={6} tint={dataColor} track={p.track} />
         <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
           <Text font={9.5} monospacedDigit foregroundStyle={p.sub} lineLimit={1}>
             {`日均可用 ${m.dailyAvg} · 短信 ${m.sms}`}
@@ -898,18 +898,19 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 /*  Style 2: iOS 健身圆环·清单 (rings)                                         */
 /* -------------------------------------------------------------------------- */
 
-function ringSeries(m: PlanMetrics, p: ThemePalette): { pct: number; color: string }[] {
+function ringSeries(m: PlanMetrics): { pct: number; color: string }[] {
   return [
-    { pct: m.dataPct, color: m.isLow ? p.warnSvg : p.accentSvg },
-    { pct: m.euPct, color: m.isLow ? p.warnSvg : p.euSvg },
-    { pct: m.voicePct, color: m.isLow ? p.warnSvg : p.voiceSvg },
+    { pct: m.dataPct, color: m.isLow ? SVG_RED : SVG_BLUE },
+    { pct: m.euPct, color: m.isLow ? SVG_RED : SVG_CYAN },
+    { pct: m.voicePct, color: m.isLow ? SVG_RED : SVG_GREEN },
   ]
 }
 
 function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
-  const euColor = m.isLow ? p.warn : p.eu
-  const voiceColor = m.isLow ? p.warn : p.voice
+  const dataColor = m.isLow ? p.red : p.blue
+  const euColor = m.isLow ? p.red : p.cyan
+  const voiceColor = m.isLow ? p.red : p.green
+  const statusColor = m.isLow ? p.red : p.orange
 
   const miniRow = (icon: string, col: PaletteColor, label: string, val: string, pct: number) => (
     <VStack alignment="leading" spacing={2} frame={{ maxWidth: Infinity }}>
@@ -939,12 +940,12 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
-        <Dot color={heroColor} size={5.5} />
+        <Image systemName="antenna.radiowaves.left.and.right" font={9.5} foregroundStyle={p.blue} />
         <Text font={10.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
         </Text>
         <Spacer minLength={2} />
-        <Text font={9.5} fontWeight="semibold" monospacedDigit foregroundStyle={heroColor} lineLimit={1}>
+        <Text font={9.5} fontWeight="semibold" monospacedDigit foregroundStyle={statusColor} lineLimit={1}>
           {m.daysText}
         </Text>
       </HStack>
@@ -952,7 +953,7 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       <Spacer minLength={2} />
 
       <Text
-        font={11}
+        font={10.5}
         fontWeight="semibold"
         fontDesign="monospaced"
         monospacedDigit
@@ -966,7 +967,7 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       <Spacer minLength={3} />
 
       <HStack alignment="center" spacing={8} frame={{ maxWidth: Infinity }}>
-        <Rings values={ringSeries(m, p)} size={36} stroke={4.4} gap={1.4} />
+        <Rings values={ringSeries(m)} size={36} stroke={4.4} gap={1.4} />
         <VStack alignment="leading" spacing={1}>
           <Text font={8.5} foregroundStyle={p.sub} lineLimit={1}>
             余额
@@ -980,7 +981,7 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       <Spacer minLength={3} />
 
       <VStack alignment="leading" spacing={3} frame={{ maxWidth: Infinity }}>
-        {miniRow("wifi", heroColor, "流量", `${m.dataRemain}G`, m.dataPct)}
+        {miniRow("wifi", dataColor, "流量", `${m.dataRemain}G`, m.dataPct)}
         {miniRow("globe", euColor, "欧盟", m.hasEu ? `${m.euRemain}G` : "—", m.euPct)}
         {miniRow("phone.fill", voiceColor, "语音", m.voiceCompact, m.voicePct)}
       </VStack>
@@ -989,11 +990,12 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 }
 
 function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
-  const euColor = m.isLow ? p.warn : p.eu
-  const voiceColor = m.isLow ? p.warn : p.voice
+  const dataColor = m.isLow ? p.red : p.blue
+  const euColor = m.isLow ? p.red : p.cyan
+  const voiceColor = m.isLow ? p.red : p.green
+  const statusColor = m.isLow ? p.red : p.orange
 
-  const row = (icon: string, col: PaletteColor, label: string, val: string, unit: string, pct: number, isHero = false) => (
+  const row = (icon: string, col: PaletteColor, label: string, val: string, unit: string, pct: number) => (
     <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
       <Image systemName={icon} font={10} foregroundStyle={col} frame={{ width: 13 }} />
       <Text font={10.5} foregroundStyle={p.sub} lineLimit={1}>
@@ -1004,7 +1006,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         font={12.5}
         fontWeight="bold"
         monospacedDigit
-        foregroundStyle={isHero ? col : p.text}
+        foregroundStyle={p.text}
         lineLimit={1}
         minScaleFactor={0.7}
       >
@@ -1035,7 +1037,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
-        <Dot color={heroColor} size={6} />
+        <Image systemName="antenna.radiowaves.left.and.right" font={10.5} foregroundStyle={p.blue} />
         <Text font={11.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
         </Text>
@@ -1058,7 +1060,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <HStack alignment="center" spacing={11} frame={{ maxWidth: Infinity, maxHeight: Infinity }}>
         <VStack alignment="center" spacing={5} frame={{ width: 84 }}>
-          <Rings values={ringSeries(m, p)} size={62} stroke={6.8} gap={2.2} />
+          <Rings values={ringSeries(m)} size={62} stroke={6.8} gap={2.2} />
           <VStack alignment="center" spacing={1}>
             <Text font={16} fontWeight="bold" monospacedDigit foregroundStyle={p.text} lineLimit={1} minScaleFactor={0.65}>
               {m.balance}
@@ -1077,7 +1079,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           background={p.card}
           clipShape={{ type: "rect", cornerRadius: 15, style: "continuous" }}
         >
-          {row("wifi", heroColor, "中英流量", m.dataRemain, "GB", m.dataPct, true)}
+          {row("wifi", dataColor, "中英流量", m.dataRemain, "GB", m.dataPct)}
           <Spacer minLength={3} />
           {row("globe", euColor, "欧盟漫游", m.euRemain, m.hasEu ? "GB" : "", m.euPct)}
           <Spacer minLength={3} />
@@ -1090,7 +1092,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
               {`日均 ${m.dailyAvg} · ${m.clock}`}
             </Text>
             <Spacer minLength={4} />
-            <Text font={9.5} fontWeight="semibold" monospacedDigit foregroundStyle={heroColor} lineLimit={1}>
+            <Text font={9.5} fontWeight="semibold" monospacedDigit foregroundStyle={statusColor} lineLimit={1}>
               {m.daysText}
             </Text>
           </HStack>
@@ -1101,9 +1103,10 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 }
 
 function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
-  const euColor = m.isLow ? p.warn : p.eu
-  const voiceColor = m.isLow ? p.warn : p.voice
+  const dataColor = m.isLow ? p.red : p.blue
+  const euColor = m.isLow ? p.red : p.cyan
+  const voiceColor = m.isLow ? p.red : p.green
+  const statusColor = m.isLow ? p.red : p.orange
 
   const meterCard = (
     icon: string,
@@ -1112,15 +1115,14 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
     val: string,
     unit: string,
     pct: number,
-    sub: string,
-    isHero = false
+    sub: string
   ) => (
     <VStack
       alignment="leading"
       spacing={5}
       padding={{ top: 9, leading: 12, bottom: 9, trailing: 12 }}
       frame={{ maxWidth: Infinity }}
-      background={isHero ? p.heroCard : p.card}
+      background={p.card}
       clipShape={{ type: "rect", cornerRadius: 14, style: "continuous" }}
     >
       <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
@@ -1136,7 +1138,7 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           font={16}
           fontWeight="bold"
           monospacedDigit
-          foregroundStyle={isHero ? col : p.text}
+          foregroundStyle={p.text}
           lineLimit={1}
           minScaleFactor={0.65}
         >
@@ -1171,7 +1173,7 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
-        <Dot color={heroColor} size={7} />
+        <Image systemName="antenna.radiowaves.left.and.right" font={11.5} foregroundStyle={p.blue} />
         <Text font={12.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
         </Text>
@@ -1187,7 +1189,7 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       <Spacer minLength={6} />
 
       <HStack alignment="center" spacing={14} frame={{ maxWidth: Infinity }}>
-        <Rings values={ringSeries(m, p)} size={78} stroke={8} gap={2.8} />
+        <Rings values={ringSeries(m)} size={78} stroke={8} gap={2.8} />
         <VStack alignment="leading" spacing={3} frame={{ maxWidth: Infinity }}>
           <Text font={10} foregroundStyle={p.sub} lineLimit={1}>
             {`账户余额 · ${m.renewText}`}
@@ -1206,7 +1208,7 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           >
             {m.phone}
           </Text>
-          <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={heroColor} lineLimit={1} minScaleFactor={0.7}>
+          <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={statusColor} lineLimit={1} minScaleFactor={0.7}>
             {`${m.daysText} · 日均可用 ${m.dailyAvg}`}
           </Text>
         </VStack>
@@ -1215,7 +1217,7 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       <Spacer minLength={6} />
 
       <VStack alignment="leading" spacing={8} frame={{ maxWidth: Infinity }}>
-        {meterCard("wifi", heroColor, "中英流量", m.dataRemain, "GB", m.dataPct, `共 ${m.dataTotal} GB`, true)}
+        {meterCard("wifi", dataColor, "中英流量", m.dataRemain, "GB", m.dataPct, `共 ${m.dataTotal} GB`)}
         {meterCard(
           "globe",
           euColor,
@@ -1257,7 +1259,8 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 /* -------------------------------------------------------------------------- */
 
 function MinimalSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
+  const dataColor = m.isLow ? p.red : p.blue
+  const statusColor = m.isLow ? p.red : p.orange
   const rightMeta = m.hasEu ? `${m.voiceCompact} · 欧${m.euRemain}G` : `${m.voiceCompact} · 短信${m.sms}`
 
   return (
@@ -1269,24 +1272,24 @@ function MinimalSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
-        <Dot color={heroColor} size={6} />
+        <Dot color={statusColor} size={6} />
         <Text font={10} fontWeight="bold" foregroundStyle={p.sub} lineLimit={1}>
           CTEXCEL
         </Text>
         <Spacer minLength={2} />
-        <Text font={9.5} fontWeight="bold" monospacedDigit foregroundStyle={heroColor} lineLimit={1}>
+        <Text font={9.5} fontWeight="bold" monospacedDigit foregroundStyle={statusColor} lineLimit={1}>
           {m.daysText}
         </Text>
       </HStack>
 
-      <Spacer minLength={3} />
+      <Spacer minLength={2} />
 
       <Text
         font={11}
         fontWeight="semibold"
         fontDesign="monospaced"
         monospacedDigit
-        foregroundStyle={p.text}
+        foregroundStyle={p.sub}
         lineLimit={1}
         minScaleFactor={0.65}
       >
@@ -1301,7 +1304,7 @@ function MinimalSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
             font={28}
             fontWeight="bold"
             monospacedDigit
-            foregroundStyle={heroColor}
+            foregroundStyle={p.text}
             lineLimit={1}
             minScaleFactor={0.6}
           >
@@ -1318,7 +1321,7 @@ function MinimalSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={5} />
 
-      <FluidBar value={m.dataPct} height={4.5} tint={heroColor} track={p.track} />
+      <FluidBar value={m.dataPct} height={4.5} tint={dataColor} track={p.track} />
 
       <Spacer minLength={5} />
 
@@ -1327,7 +1330,7 @@ function MinimalSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       <Spacer minLength={5} />
 
       <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
-        <Text font={10} fontWeight="bold" monospacedDigit foregroundStyle={p.text} lineLimit={1}>
+        <Text font={10} fontWeight="bold" monospacedDigit foregroundStyle={statusColor} lineLimit={1}>
           {m.balance}
         </Text>
         <Spacer minLength={2} />
@@ -1340,8 +1343,9 @@ function MinimalSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 }
 
 function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
-  const pillBg = m.isLow ? p.warnSoft : p.accentSoft
+  const dataColor = m.isLow ? p.red : p.blue
+  const statusColor = m.isLow ? p.red : p.orange
+  const pillBg = m.isLow ? p.redSoft : p.orangeSoft
 
   return (
     <VStack
@@ -1352,7 +1356,7 @@ function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={6} frame={{ maxWidth: Infinity }}>
-        <Dot color={heroColor} size={6} />
+        <Dot color={statusColor} size={6} />
         <Text font={10.5} fontWeight="bold" foregroundStyle={p.sub} lineLimit={1}>
           CTEXCEL
         </Text>
@@ -1360,17 +1364,17 @@ function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           {`· ${m.plan}`}
         </Text>
         <Spacer minLength={4} />
-        <DaysPill text={m.daysText} color={heroColor} bg={pillBg} fontSize={9.5} />
+        <DaysPill text={m.daysText} color={statusColor} bg={pillBg} fontSize={9.5} />
       </HStack>
 
-      <Spacer minLength={3} />
+      <Spacer minLength={2} />
 
       <Text
-        font={12.5}
+        font={12}
         fontWeight="semibold"
         fontDesign="monospaced"
         monospacedDigit
-        foregroundStyle={p.text}
+        foregroundStyle={p.sub}
         lineLimit={1}
         minScaleFactor={0.65}
       >
@@ -1385,7 +1389,7 @@ function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
             font={32}
             fontWeight="bold"
             monospacedDigit
-            foregroundStyle={heroColor}
+            foregroundStyle={p.text}
             lineLimit={1}
             minScaleFactor={0.6}
           >
@@ -1411,7 +1415,7 @@ function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={5} />
 
-      <FluidBar value={m.dataPct} height={4.5} tint={heroColor} track={p.track} />
+      <FluidBar value={m.dataPct} height={4.5} tint={dataColor} track={p.track} />
 
       <Spacer minLength={5} />
 
@@ -1441,12 +1445,15 @@ function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 }
 
 function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const heroColor = m.isLow ? p.warn : p.accent
-  const pillBg = m.isLow ? p.warnSoft : p.accentSoft
+  const dataColor = m.isLow ? p.red : p.blue
+  const euColor = m.isLow ? p.red : p.cyan
+  const voiceColor = m.isLow ? p.red : p.green
+  const statusColor = m.isLow ? p.red : p.orange
+  const pillBg = m.isLow ? p.redSoft : p.orangeSoft
 
-  const metric = (label: string, val: string, sub: string) => (
+  const metric = (label: string, val: string, sub: string, labelColor: PaletteColor) => (
     <VStack alignment="leading" spacing={2} frame={{ maxWidth: Infinity, alignment: "leading" }}>
-      <Text font={10} foregroundStyle={p.sub} lineLimit={1}>
+      <Text font={10} fontWeight="medium" foregroundStyle={labelColor} lineLimit={1}>
         {label}
       </Text>
       <Text font={21} fontWeight="bold" monospacedDigit foregroundStyle={p.text} lineLimit={1} minScaleFactor={0.65}>
@@ -1468,7 +1475,7 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
     >
       <VStack alignment="leading" spacing={7} frame={{ maxWidth: Infinity }}>
         <HStack alignment="center" spacing={6} frame={{ maxWidth: Infinity }}>
-          <Dot color={heroColor} size={7} />
+          <Dot color={statusColor} size={7} />
           <Text font={11} fontWeight="bold" foregroundStyle={p.sub} lineLimit={1}>
             CTEXCEL
           </Text>
@@ -1476,7 +1483,7 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
             {`· ${m.plan}`}
           </Text>
           <Spacer minLength={4} />
-          <DaysPill text={m.daysText} color={heroColor} bg={pillBg} fontSize={10} />
+          <DaysPill text={m.daysText} color={statusColor} bg={pillBg} fontSize={10} />
         </HStack>
         <Text
           font={16}
@@ -1499,7 +1506,7 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
             font={46}
             fontWeight="bold"
             monospacedDigit
-            foregroundStyle={heroColor}
+            foregroundStyle={p.text}
             lineLimit={1}
             minScaleFactor={0.55}
           >
@@ -1512,7 +1519,7 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
             {`/ ${m.dataTotal} GB`}
           </Text>
         </HStack>
-        <FluidBar value={m.dataPct} height={5} tint={heroColor} track={p.track} />
+        <FluidBar value={m.dataPct} height={5} tint={dataColor} track={p.track} />
         <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
           <Text font={10.5} monospacedDigit foregroundStyle={p.sub} lineLimit={1}>
             {`中英共享流量 · 剩余 ${Math.round(m.dataPct * 100)}%`}
@@ -1532,12 +1539,12 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <VStack alignment="leading" spacing={14} frame={{ maxWidth: Infinity }}>
         <HStack alignment="top" spacing={18} frame={{ maxWidth: Infinity }}>
-          {metric("账户余额", m.balance, m.renewText)}
-          {metric("欧盟漫游", m.hasEu ? `${m.euRemain} GB` : "—", m.hasEu ? `共 ${m.euTotal} GB` : "不含欧盟")}
+          {metric("账户余额", m.balance, m.renewText, statusColor)}
+          {metric("欧盟漫游", m.hasEu ? `${m.euRemain} GB` : "—", m.hasEu ? `共 ${m.euTotal} GB` : "不含欧盟", euColor)}
         </HStack>
         <HStack alignment="top" spacing={18} frame={{ maxWidth: Infinity }}>
-          {metric("英国语音", m.voiceUnitLong ? `${m.voiceValue} ${m.voiceUnitLong}` : m.voiceValue, "英国本地")}
-          {metric("本地短信", m.sms, "英国本地")}
+          {metric("英国语音", m.voiceUnitLong ? `${m.voiceValue} ${m.voiceUnitLong}` : m.voiceValue, "英国本地", voiceColor)}
+          {metric("本地短信", m.sms, "英国本地", dataColor)}
         </HStack>
       </VStack>
 
@@ -1567,12 +1574,12 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 /* -------------------------------------------------------------------------- */
 
 function AccessoryRectangularView({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
-  const accent = m.isLow ? p.warn : p.accent
+  const statusColor = m.isLow ? p.red : p.orange
   return (
     <VStack alignment="leading" spacing={2}>
       <HStack alignment="center" spacing={4}>
-        <Dot color={accent} size={5} />
-        <Text font={10} fontWeight="bold" foregroundStyle={accent}>
+        <Dot color={statusColor} size={5} />
+        <Text font={10} fontWeight="bold" foregroundStyle={statusColor}>
           {m.carrier}
         </Text>
         <Text font={10} foregroundStyle={p.sub} lineLimit={1}>
@@ -1589,8 +1596,8 @@ function AccessoryRectangularView({ m, p }: { m: PlanMetrics; p: ThemePalette })
   )
 }
 
-function AccessoryCircularView({ data, m, settings }: { data: Bundle; m: PlanMetrics; settings: Settings }) {
-  const tint: Color = m.isLow ? "#FF453A" : settings.accentColor
+function AccessoryCircularView({ data, m }: { data: Bundle; m: PlanMetrics }) {
+  const tint: Color = m.isLow ? "#FF453A" : "#0A84FF"
   const daysShort =
     data.daysLeft === null
       ? "—"
@@ -1635,11 +1642,11 @@ export type ViewProps = {
 }
 
 export function BundleView({ data, settings, family, stale, styleOverride }: ViewProps) {
-  const p = buildPalette(settings)
+  const p = buildPalette(settings.widgetAppearance)
   const m = deriveMetrics(data, settings, stale)
 
   if (family === "accessoryRectangular") return <AccessoryRectangularView m={m} p={p} />
-  if (family === "accessoryCircular") return <AccessoryCircularView data={data} m={m} settings={settings} />
+  if (family === "accessoryCircular") return <AccessoryCircularView data={data} m={m} />
 
   const style: WidgetStyle = resolveWidgetStyle(styleOverride, settings.widgetStyle)
 
@@ -1663,16 +1670,14 @@ export function BundleView({ data, settings, family, stale, styleOverride }: Vie
 export function MessageView({
   title,
   hint,
-  accent = "#FF9F0A" as Color,
   appearance = "auto",
 }: {
   title: string
   hint?: string
   size?: { width: number; height: number }
-  accent?: Color
   appearance?: WidgetAppearance
 }) {
-  const p = buildPalette({ accentColor: accent, widgetAppearance: appearance })
+  const p = buildPalette(appearance)
   return (
     <VStack
       alignment="leading"
@@ -1682,7 +1687,7 @@ export function MessageView({
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={5}>
-        <Dot color={p.accent} size={6} />
+        <Image systemName="antenna.radiowaves.left.and.right" font={10.5} foregroundStyle={p.blue} />
         <Text font={11} fontWeight="bold" foregroundStyle={p.text}>
           CTExcel
         </Text>

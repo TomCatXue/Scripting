@@ -27,7 +27,6 @@ async function render() {
         title="还没有配置账号"
         hint="打开 App 运行「CTExcel 套餐」，在设置里填写手机号和密码。"
         size={size}
-        accent={settings.accentColor}
         appearance={settings.widgetAppearance}
       />,
       reloadPolicy
@@ -76,7 +75,6 @@ async function render() {
       title="获取数据失败"
       hint={result.error}
       size={size}
-      accent={settings.accentColor}
       appearance={settings.widgetAppearance}
     />,
     retryPolicy

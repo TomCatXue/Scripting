@@ -1,5 +1,4 @@
 import { fetch } from "scripting"
-import type { Color } from "scripting"
 import {
   aes128CbcEncryptBase64,
   hmacSha256Base64,
@@ -27,8 +26,6 @@ export type Settings = {
   cookie?: string
   /** Widget refresh interval, in minutes. */
   refreshInterval: number
-  /** Accent color used for highlights. */
-  accentColor: Color
   /** Mask the middle 3 digits of phone numbers with "***" for display. */
   maskPhone: boolean
   /** Widget layout style: dashboard (Style 1), rings (Style 2), minimal (Style 4). */
@@ -41,7 +38,6 @@ export const defaultSettings: Settings = {
   mobile: "",
   cookie: "",
   refreshInterval: 30,
-  accentColor: "#FF9F0A",
   maskPhone: false,
   widgetStyle: "dashboard",
   widgetAppearance: "auto",

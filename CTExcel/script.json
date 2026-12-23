@@ -6,7 +6,7 @@
     "zh" : "桌面小组件，显示 CTExcel（中国电信欧洲）套餐余量。支持仪表盘、健身圆环、极简无框三种风格，浅色/深色与透明玻璃自适应，支持手机号脱敏显示（中间三位隐藏为 ***），验证码自动识别登录与后台自动续期。"
   },
   "description" : "A home screen widget showing your CTExcel (China Telecom Europe) plan. Supports three redesigned styles (Dashboard, Rings, Minimal), adaptive light/dark glass aesthetics, phone masking, auto-captcha login, and background session renewal.",
-  "version" : "1.3.1",
+  "version" : "1.3.2",
   "icon" : "simcard.fill",
   "author" : {
     "name" : "Scripting Agent"

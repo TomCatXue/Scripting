@@ -10,12 +10,9 @@ import {
   useState,
   Text,
   HStack,
-  ZStack,
   Image,
-  Circle,
   Widget,
 } from "scripting"
-import type { Color } from "scripting"
 import {
   defaultSettings,
   fetchBundle,
@@ -36,15 +33,6 @@ import {
   type WidgetStyle,
 } from "./shared"
 
-const ACCENTS: { hex: Color; name: string }[] = [
-  { hex: "#FF9F0A", name: "琥珀橙" },
-  { hex: "#0A84FF", name: "晴空蓝" },
-  { hex: "#30D158", name: "生机绿" },
-  { hex: "#FF375F", name: "绯红粉" },
-  { hex: "#BF5AF2", name: "星云紫" },
-  { hex: "#64D2FF", name: "冰川青" },
-]
-
 export function SettingsPage() {
   const dismiss = Navigation.useDismiss()
   const initial = loadSettings()
@@ -52,7 +40,6 @@ export function SettingsPage() {
   const [mobile, setMobile] = useState(initial.mobile)
   const [password, setPassword] = useState(loadPassword())
   const [refreshInterval, setRefreshInterval] = useState(String(initial.refreshInterval))
-  const [accentColor, setAccentColor] = useState<Color>(initial.accentColor)
   const [maskPhone, setMaskPhone] = useState(initial.maskPhone)
   const [widgetStyle, setWidgetStyle] = useState<WidgetStyle>(initial.widgetStyle)
   const [widgetAppearance, setWidgetAppearance] = useState<WidgetAppearance>(initial.widgetAppearance)
@@ -67,7 +54,6 @@ export function SettingsPage() {
       // Keep the v1.0.0 manually-pasted cookie as a fallback until login succeeds.
       cookie: initial.cookie ?? "",
       refreshInterval: Math.max(15, parseInt(refreshInterval, 10) || defaultSettings.refreshInterval),
-      accentColor,
       maskPhone,
       widgetStyle,
       widgetAppearance,
@@ -347,21 +333,6 @@ export function SettingsPage() {
           <Text tag="light">固定浅色</Text>
           <Text tag="dark">固定深色</Text>
         </Picker>
-      </Section>
-
-      <Section header={<Text>强调色</Text>}>
-        <HStack spacing={10} padding={{ vertical: 6 }}>
-          {ACCENTS.map(item => (
-            <Button key={item.hex} action={() => setAccentColor(item.hex)}>
-              <ZStack frame={{ width: 34, height: 34 }}>
-                <Circle fill={item.hex} frame={{ width: 28, height: 28 }} />
-                {accentColor === item.hex ? (
-                  <Image systemName="checkmark" font={12} fontWeight="bold" foregroundStyle="#FFFFFF" />
-                ) : null}
-              </ZStack>
-            </Button>
-          ))}
-        </HStack>
       </Section>
 
       <Section header={<Text>操作</Text>}>

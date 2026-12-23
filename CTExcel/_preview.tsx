@@ -22,7 +22,7 @@ const mock: Bundle = {
   updatedAt: Date.now(),
 }
 
-const settings = { ...defaultSettings, accentColor: "#FF9F0A" as const, maskPhone: true }
+const settings = { ...defaultSettings, maskPhone: true }
 
 export default function Preview() {
   return (
