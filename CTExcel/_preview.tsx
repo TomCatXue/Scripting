@@ -27,34 +27,21 @@ const settings = { ...defaultSettings, accentColor: "#FF9F0A" as const, maskPhon
 export default function Preview() {
   return (
     <VStack spacing={14} padding={14} background="#101010">
-      <BundleView
-        data={mock}
-        settings={settings}
-        size={{ width: 338, height: 158 }}
-        family="systemMedium"
-        styleOverride="dashboard"
-      />
-      <BundleView
-        data={mock}
-        settings={settings}
-        size={{ width: 338, height: 158 }}
-        family="systemMedium"
-        styleOverride="rings"
-      />
-      <BundleView
-        data={mock}
-        settings={settings}
-        size={{ width: 338, height: 158 }}
-        family="systemMedium"
-        styleOverride="minimal"
-      />
-      <BundleView
-        data={mock}
-        settings={settings}
-        size={{ width: 338, height: 354 }}
-        family="systemLarge"
-        styleOverride="dashboard"
-      />
+      <VStack frame={{ width: 158, height: 158 }} clipShape={{ type: "rect", cornerRadius: 24, style: "continuous" }}>
+        <BundleView data={mock} settings={settings} family="systemSmall" styleOverride="dashboard" />
+      </VStack>
+      <VStack frame={{ width: 338, height: 158 }} clipShape={{ type: "rect", cornerRadius: 24, style: "continuous" }}>
+        <BundleView data={mock} settings={settings} family="systemMedium" styleOverride="dashboard" />
+      </VStack>
+      <VStack frame={{ width: 338, height: 158 }} clipShape={{ type: "rect", cornerRadius: 24, style: "continuous" }}>
+        <BundleView data={mock} settings={settings} family="systemMedium" styleOverride="rings" />
+      </VStack>
+      <VStack frame={{ width: 338, height: 158 }} clipShape={{ type: "rect", cornerRadius: 24, style: "continuous" }}>
+        <BundleView data={mock} settings={settings} family="systemMedium" styleOverride="minimal" />
+      </VStack>
+      <VStack frame={{ width: 338, height: 354 }} clipShape={{ type: "rect", cornerRadius: 24, style: "continuous" }}>
+        <BundleView data={mock} settings={settings} family="systemLarge" styleOverride="dashboard" />
+      </VStack>
     </VStack>
   )
 }
