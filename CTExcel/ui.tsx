@@ -306,9 +306,10 @@ function semiGaugeSvg(pct: number, color: string): string {
   const w = 64
   const stroke = 10
   const r = (w - stroke) / 2
-  const cx = w / 2
-  const cy = w / 2
-  const h = w / 2 + stroke / 2
+  const cx = w / 2 + 1
+  const cy = w / 2 + 1
+  const vbW = w + 2
+  const vbH = w / 2 + stroke / 2 + 2
   const p = clamp01(pct)
   const pt = (a: number): [string, string] => [
     (cx - r * Math.cos(a)).toFixed(2),
@@ -321,18 +322,18 @@ function semiGaugeSvg(pct: number, color: string): string {
     p > 0.005
       ? `<path d="M ${x0} ${y0} A ${r} ${r} 0 0 1 ${xp} ${yp}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"/>`
       : ""
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.5 -0.5 ${w + 1} ${h + 1}"><path d="M ${x0} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y1}" fill="none" stroke="${color}" opacity="0.22" stroke-width="${stroke}" stroke-linecap="round"/>${active}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}"><path d="M ${x0} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y1}" fill="none" stroke="${color}" stroke-opacity="0.22" stroke-width="${stroke}" stroke-linecap="round"/>${active}</svg>`
 }
 
 function ringsSvg(values: { pct: number; color: string }[], size: number, stroke: number, gap: number): string {
   const c = size / 2
   const parts: string[] = []
   values.forEach((v, idx) => {
-    const r = c - stroke / 2 - idx * (stroke + gap)
+    const r = c - stroke / 2 - 0.5 - idx * (stroke + gap)
     if (r <= stroke / 2) return
     const p = clamp01(v.pct)
     parts.push(
-      `<circle cx="${c}" cy="${c}" r="${r.toFixed(2)}" fill="none" stroke="${v.color}" opacity="0.22" stroke-width="${stroke}"/>`
+      `<circle cx="${c}" cy="${c}" r="${r.toFixed(2)}" fill="none" stroke="${v.color}" stroke-opacity="0.22" stroke-width="${stroke}"/>`
     )
     if (p >= 0.999) {
       parts.push(
@@ -348,7 +349,7 @@ function ringsSvg(values: { pct: number; color: string }[], size: number, stroke
       )
     }
   })
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.5 -0.5 ${size + 1} ${size + 1}">${parts.join("")}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">${parts.join("")}</svg>`
 }
 
 function SemiGauge({
@@ -364,7 +365,7 @@ function SemiGauge({
   width: number
   fontSize?: number
 }) {
-  const gaugeH = Math.round((width * 38) / 65)
+  const gaugeH = Math.round((width * 39) / 66)
   const labelTop = width >= 54 ? 22 : 16
   const boxH = gaugeH + Math.round(fontSize * 0.65)
   return (
@@ -411,30 +412,32 @@ function FluidBar({
   const clamped = clamp01(value)
   const r = height / 2
   return (
-    <ZStack alignment="leading" frame={{ maxWidth: Infinity, height }}>
-      <RoundedRectangle fill={track} cornerRadius={r} frame={{ maxWidth: Infinity, height }} />
+    <ZStack alignment="leading" frame={{ maxWidth: "infinity", height }}>
+      <RoundedRectangle fill={track} cornerRadius={r} frame={{ maxWidth: "infinity", height }} />
       <GeometryReader>
-        {(geo: any) =>
-          clamped > 0.005 ? (
+        {(geo: any) => {
+          const w = Number(geo?.size?.width)
+          const totalW = Number.isFinite(w) && w > 0 ? w : 120
+          return clamped > 0.005 ? (
             <RoundedRectangle
               fill={tint as ShapeStyle}
               cornerRadius={r}
               frame={{
-                width: Math.max(height, Math.round((geo?.size?.width || 120) * clamped)),
+                width: Math.max(height, Math.round(totalW * clamped)),
                 height,
               }}
             />
           ) : (
             <VStack />
           )
-        }
+        }}
       </GeometryReader>
     </ZStack>
   )
 }
 
 function Hairline({ color }: { color: PaletteColor }) {
-  return <Rectangle fill={color} frame={{ maxWidth: Infinity, height: 0.6 }} />
+  return <Rectangle fill={color} frame={{ maxWidth: "infinity", height: 0.6 }} />
 }
 
 function DaysPill({
@@ -479,10 +482,10 @@ function DashboardSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={0}
       padding={{ top: 10, leading: 11, bottom: 10, trailing: 11 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
         <Image systemName="antenna.radiowaves.left.and.right" font={10} foregroundStyle={p.blue} />
         <Text font={11} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
@@ -507,7 +510,7 @@ function DashboardSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={3} />
 
-      <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
         <VStack alignment="leading" spacing={1}>
           <Text font={9} fontWeight="medium" foregroundStyle={p.sub} lineLimit={1}>
             中英流量
@@ -538,7 +541,7 @@ function DashboardSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         alignment="center"
         spacing={4}
         padding={{ top: 5, leading: 8, bottom: 5, trailing: 8 }}
-        frame={{ maxWidth: Infinity }}
+        frame={{ maxWidth: "infinity" }}
         background={p.card}
         clipShape={{ type: "rect", cornerRadius: 9, style: "continuous" }}
       >
@@ -576,7 +579,7 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="center"
       spacing={2}
       padding={{ top: 7, leading: 4, bottom: 7, trailing: 4 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       background={p.card}
       clipShape={{ type: "rect", cornerRadius: 14, style: "continuous" }}
     >
@@ -614,10 +617,10 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={6}
       padding={{ top: 11, leading: 12, bottom: 10, trailing: 12 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={5} frame={{ maxWidth: "infinity" }}>
         <Image systemName="antenna.radiowaves.left.and.right" font={10.5} foregroundStyle={p.blue} />
         <Text font={11.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
@@ -648,12 +651,12 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         </Text>
       </HStack>
 
-      <HStack alignment="center" spacing={6} frame={{ maxWidth: Infinity, maxHeight: Infinity }}>
+      <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
         <VStack
           alignment="center"
           spacing={2}
           padding={{ top: 7, leading: 4, bottom: 7, trailing: 4 }}
-          frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+          frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
           background={p.card}
           clipShape={{ type: "rect", cornerRadius: 14, style: "continuous" }}
         >
@@ -681,7 +684,7 @@ function DashboardMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         alignment="center"
         spacing={5}
         padding={{ top: 4, leading: 9, bottom: 4, trailing: 9 }}
-        frame={{ maxWidth: Infinity }}
+        frame={{ maxWidth: "infinity" }}
         background={p.card}
         clipShape={{ type: "rect", cornerRadius: 10, style: "continuous" }}
       >
@@ -730,7 +733,7 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="center"
       spacing={3}
       padding={{ top: 10, leading: 6, bottom: 10, trailing: 6 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       background={p.card}
       clipShape={{ type: "rect", cornerRadius: 16, style: "continuous" }}
     >
@@ -771,10 +774,10 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={9}
       padding={14}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={5} frame={{ maxWidth: "infinity" }}>
         <Image systemName="antenna.radiowaves.left.and.right" font={11.5} foregroundStyle={p.blue} />
         <Text font={12.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
@@ -796,12 +799,12 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         </Text>
       </HStack>
 
-      <HStack alignment="center" spacing={8} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={8} frame={{ maxWidth: "infinity" }}>
         <VStack
           alignment="leading"
           spacing={3}
           padding={{ top: 10, leading: 12, bottom: 10, trailing: 12 }}
-          frame={{ maxWidth: Infinity }}
+          frame={{ maxWidth: "infinity" }}
           background={p.card}
           clipShape={{ type: "rect", cornerRadius: 15, style: "continuous" }}
         >
@@ -823,7 +826,7 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           alignment="leading"
           spacing={3}
           padding={{ top: 10, leading: 12, bottom: 10, trailing: 12 }}
-          frame={{ maxWidth: Infinity }}
+          frame={{ maxWidth: "infinity" }}
           background={p.card}
           clipShape={{ type: "rect", cornerRadius: 15, style: "continuous" }}
         >
@@ -847,7 +850,7 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         </VStack>
       </HStack>
 
-      <HStack alignment="center" spacing={8} frame={{ maxWidth: Infinity, maxHeight: Infinity }}>
+      <HStack alignment="center" spacing={8} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
         {bigCard("wifi", dataColor, dataHex, "中英流量", m.dataPct, m.dataRemain, "GB", `共 ${m.dataTotal} GB`)}
         {bigCard(
           "globe",
@@ -866,11 +869,11 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         alignment="leading"
         spacing={6}
         padding={{ top: 10, leading: 12, bottom: 10, trailing: 12 }}
-        frame={{ maxWidth: Infinity }}
+        frame={{ maxWidth: "infinity" }}
         background={p.card}
         clipShape={{ type: "rect", cornerRadius: 15, style: "continuous" }}
       >
-        <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
+        <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
           <Text font={10} fontWeight="semibold" foregroundStyle={p.text} lineLimit={1}>
             中英流量使用进度
           </Text>
@@ -880,7 +883,7 @@ function DashboardLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           </Text>
         </HStack>
         <FluidBar value={m.dataPct} height={6} tint={dataColor} track={p.track} />
-        <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
+        <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
           <Text font={9.5} monospacedDigit foregroundStyle={p.sub} lineLimit={1}>
             {`日均可用 ${m.dailyAvg} · 短信 ${m.sms}`}
           </Text>
@@ -913,8 +916,8 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
   const statusColor = m.isLow ? p.red : p.orange
 
   const miniRow = (icon: string, col: PaletteColor, label: string, val: string, pct: number) => (
-    <VStack alignment="leading" spacing={2} frame={{ maxWidth: Infinity }}>
-      <HStack alignment="center" spacing={3} frame={{ maxWidth: Infinity }}>
+    <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity" }}>
+      <HStack alignment="center" spacing={3} frame={{ maxWidth: "infinity" }}>
         <Image systemName={icon} font={8.5} foregroundStyle={col} />
         <Text font={9} foregroundStyle={p.sub} lineLimit={1}>
           {label}
@@ -936,10 +939,10 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={0}
       padding={{ top: 10, leading: 11, bottom: 10, trailing: 11 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
         <Image systemName="antenna.radiowaves.left.and.right" font={9.5} foregroundStyle={p.blue} />
         <Text font={10.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
@@ -966,7 +969,7 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={3} />
 
-      <HStack alignment="center" spacing={8} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={8} frame={{ maxWidth: "infinity" }}>
         <Rings values={ringSeries(m)} size={36} stroke={4.4} gap={1.4} />
         <VStack alignment="leading" spacing={1}>
           <Text font={8.5} foregroundStyle={p.sub} lineLimit={1}>
@@ -980,7 +983,7 @@ function RingsSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={3} />
 
-      <VStack alignment="leading" spacing={3} frame={{ maxWidth: Infinity }}>
+      <VStack alignment="leading" spacing={3} frame={{ maxWidth: "infinity" }}>
         {miniRow("wifi", dataColor, "流量", `${m.dataRemain}G`, m.dataPct)}
         {miniRow("globe", euColor, "欧盟", m.hasEu ? `${m.euRemain}G` : "—", m.euPct)}
         {miniRow("phone.fill", voiceColor, "语音", m.voiceCompact, m.voicePct)}
@@ -996,7 +999,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
   const statusColor = m.isLow ? p.red : p.orange
 
   const row = (icon: string, col: PaletteColor, label: string, val: string, unit: string, pct: number) => (
-    <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
+    <HStack alignment="center" spacing={5} frame={{ maxWidth: "infinity" }}>
       <Image systemName={icon} font={10} foregroundStyle={col} frame={{ width: 13 }} />
       <Text font={10.5} foregroundStyle={p.sub} lineLimit={1}>
         {label}
@@ -1033,10 +1036,10 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={7}
       padding={{ top: 11, leading: 13, bottom: 11, trailing: 13 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={5} frame={{ maxWidth: "infinity" }}>
         <Image systemName="antenna.radiowaves.left.and.right" font={10.5} foregroundStyle={p.blue} />
         <Text font={11.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
@@ -1058,7 +1061,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         </Text>
       </HStack>
 
-      <HStack alignment="center" spacing={11} frame={{ maxWidth: Infinity, maxHeight: Infinity }}>
+      <HStack alignment="center" spacing={11} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
         <VStack alignment="center" spacing={5} frame={{ width: 84 }}>
           <Rings values={ringSeries(m)} size={62} stroke={6.8} gap={2.2} />
           <VStack alignment="center" spacing={1}>
@@ -1075,7 +1078,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           alignment="leading"
           spacing={0}
           padding={{ top: 8, leading: 11, bottom: 8, trailing: 11 }}
-          frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+          frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
           background={p.card}
           clipShape={{ type: "rect", cornerRadius: 15, style: "continuous" }}
         >
@@ -1087,7 +1090,7 @@ function RingsMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           <Spacer minLength={4} />
           <Hairline color={p.hairline} />
           <Spacer minLength={4} />
-          <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
+          <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
             <Text font={9.5} monospacedDigit foregroundStyle={p.sub} lineLimit={1} minScaleFactor={0.75}>
               {`日均 ${m.dailyAvg} · ${m.clock}`}
             </Text>
@@ -1121,11 +1124,11 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={5}
       padding={{ top: 9, leading: 12, bottom: 9, trailing: 12 }}
-      frame={{ maxWidth: Infinity }}
+      frame={{ maxWidth: "infinity" }}
       background={p.card}
       clipShape={{ type: "rect", cornerRadius: 14, style: "continuous" }}
     >
-      <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={5} frame={{ maxWidth: "infinity" }}>
         <Image systemName={icon} font={11} foregroundStyle={col} frame={{ width: 15 }} />
         <Text font={11} fontWeight="medium" foregroundStyle={p.sub} lineLimit={1}>
           {title}
@@ -1169,10 +1172,10 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={0}
       padding={{ top: 14, leading: 14, bottom: 13, trailing: 14 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={5} frame={{ maxWidth: "infinity" }}>
         <Image systemName="antenna.radiowaves.left.and.right" font={11.5} foregroundStyle={p.blue} />
         <Text font={12.5} fontWeight="bold" foregroundStyle={p.text} lineLimit={1}>
           {m.carrier}
@@ -1188,9 +1191,9 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={6} />
 
-      <HStack alignment="center" spacing={14} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={14} frame={{ maxWidth: "infinity" }}>
         <Rings values={ringSeries(m)} size={78} stroke={8} gap={2.8} />
-        <VStack alignment="leading" spacing={3} frame={{ maxWidth: Infinity }}>
+        <VStack alignment="leading" spacing={3} frame={{ maxWidth: "infinity" }}>
           <Text font={10} foregroundStyle={p.sub} lineLimit={1}>
             {`账户余额 · ${m.renewText}`}
           </Text>
@@ -1216,7 +1219,7 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={6} />
 
-      <VStack alignment="leading" spacing={8} frame={{ maxWidth: Infinity }}>
+      <VStack alignment="leading" spacing={8} frame={{ maxWidth: "infinity" }}>
         {meterCard("wifi", dataColor, "中英流量", m.dataRemain, "GB", m.dataPct, `共 ${m.dataTotal} GB`)}
         {meterCard(
           "globe",
@@ -1236,7 +1239,7 @@ function RingsLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
         alignment="center"
         spacing={6}
         padding={{ top: 7, leading: 12, bottom: 7, trailing: 12 }}
-        frame={{ maxWidth: Infinity }}
+        frame={{ maxWidth: "infinity" }}
         background={p.card}
         clipShape={{ type: "rect", cornerRadius: 12, style: "continuous" }}
       >
@@ -1268,10 +1271,10 @@ function MinimalSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={0}
       padding={13}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <HStack alignment="center" spacing={5} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={5} frame={{ maxWidth: "infinity" }}>
         <Dot color={statusColor} size={6} />
         <Text font={10} fontWeight="bold" foregroundStyle={p.sub} lineLimit={1}>
           CTEXCEL
@@ -1329,7 +1332,7 @@ function MinimalSmall({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={5} />
 
-      <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
         <Text font={10} fontWeight="bold" monospacedDigit foregroundStyle={statusColor} lineLimit={1}>
           {m.balance}
         </Text>
@@ -1352,10 +1355,10 @@ function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={0}
       padding={{ top: 13, leading: 16, bottom: 13, trailing: 16 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <HStack alignment="center" spacing={6} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity" }}>
         <Dot color={statusColor} size={6} />
         <Text font={10.5} fontWeight="bold" foregroundStyle={p.sub} lineLimit={1}>
           CTEXCEL
@@ -1383,7 +1386,7 @@ function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={4} />
 
-      <HStack alignment="bottom" spacing={8} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="bottom" spacing={8} frame={{ maxWidth: "infinity" }}>
         <HStack alignment="bottom" spacing={3}>
           <Text
             font={32}
@@ -1423,7 +1426,7 @@ function MinimalMedium({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={5} />
 
-      <HStack alignment="center" spacing={6} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity" }}>
         <Text font={9.5} monospacedDigit foregroundStyle={p.sub} lineLimit={1}>
           {`欧盟 ${m.hasEu ? `${m.euRemain} GB` : "—"}`}
         </Text>
@@ -1452,7 +1455,7 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
   const pillBg = m.isLow ? p.redSoft : p.orangeSoft
 
   const metric = (label: string, val: string, sub: string, labelColor: PaletteColor) => (
-    <VStack alignment="leading" spacing={2} frame={{ maxWidth: Infinity, alignment: "leading" }}>
+    <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", alignment: "leading" }}>
       <Text font={10} fontWeight="medium" foregroundStyle={labelColor} lineLimit={1}>
         {label}
       </Text>
@@ -1470,11 +1473,11 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
       alignment="leading"
       spacing={0}
       padding={{ top: 16, leading: 18, bottom: 15, trailing: 18 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
-      <VStack alignment="leading" spacing={7} frame={{ maxWidth: Infinity }}>
-        <HStack alignment="center" spacing={6} frame={{ maxWidth: Infinity }}>
+      <VStack alignment="leading" spacing={7} frame={{ maxWidth: "infinity" }}>
+        <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity" }}>
           <Dot color={statusColor} size={7} />
           <Text font={11} fontWeight="bold" foregroundStyle={p.sub} lineLimit={1}>
             CTEXCEL
@@ -1500,7 +1503,7 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer />
 
-      <VStack alignment="leading" spacing={8} frame={{ maxWidth: Infinity }}>
+      <VStack alignment="leading" spacing={8} frame={{ maxWidth: "infinity" }}>
         <HStack alignment="bottom" spacing={4}>
           <Text
             font={46}
@@ -1520,7 +1523,7 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
           </Text>
         </HStack>
         <FluidBar value={m.dataPct} height={5} tint={dataColor} track={p.track} />
-        <HStack alignment="center" spacing={4} frame={{ maxWidth: Infinity }}>
+        <HStack alignment="center" spacing={4} frame={{ maxWidth: "infinity" }}>
           <Text font={10.5} monospacedDigit foregroundStyle={p.sub} lineLimit={1}>
             {`中英共享流量 · 剩余 ${Math.round(m.dataPct * 100)}%`}
           </Text>
@@ -1537,12 +1540,12 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer />
 
-      <VStack alignment="leading" spacing={14} frame={{ maxWidth: Infinity }}>
-        <HStack alignment="top" spacing={18} frame={{ maxWidth: Infinity }}>
+      <VStack alignment="leading" spacing={14} frame={{ maxWidth: "infinity" }}>
+        <HStack alignment="top" spacing={18} frame={{ maxWidth: "infinity" }}>
           {metric("账户余额", m.balance, m.renewText, statusColor)}
           {metric("欧盟漫游", m.hasEu ? `${m.euRemain} GB` : "—", m.hasEu ? `共 ${m.euTotal} GB` : "不含欧盟", euColor)}
         </HStack>
-        <HStack alignment="top" spacing={18} frame={{ maxWidth: Infinity }}>
+        <HStack alignment="top" spacing={18} frame={{ maxWidth: "infinity" }}>
           {metric("英国语音", m.voiceUnitLong ? `${m.voiceValue} ${m.voiceUnitLong}` : m.voiceValue, "英国本地", voiceColor)}
           {metric("本地短信", m.sms, "英国本地", dataColor)}
         </HStack>
@@ -1554,7 +1557,7 @@ function MinimalLarge({ m, p }: { m: PlanMetrics; p: ThemePalette }) {
 
       <Spacer minLength={8} />
 
-      <HStack alignment="center" spacing={6} frame={{ maxWidth: Infinity }}>
+      <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity" }}>
         <Text font={10} monospacedDigit foregroundStyle={p.sub} lineLimit={1}>
           {`到期 ${m.expireDate} · ${m.updated}`}
         </Text>
@@ -1683,7 +1686,7 @@ export function MessageView({
       alignment="leading"
       spacing={6}
       padding={{ top: 14, leading: 16, bottom: 14, trailing: 16 }}
-      frame={{ maxWidth: Infinity, maxHeight: Infinity }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
       widgetBackground={p.bg}
     >
       <HStack alignment="center" spacing={5}>

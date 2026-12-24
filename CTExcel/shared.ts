@@ -12,6 +12,7 @@ import {
 
 export const SETTINGS_KEY = "ctexcel_settings"
 export const CACHE_KEY = "ctexcel_cache"
+export const PREVIEW_GUARD_KEY = "ctexcel_preview_guard_ts"
 
 const PASSWORD_KEY = "ctexcel_password"
 const SESSION_KEY = "ctexcel_session_cookies"
@@ -139,6 +140,10 @@ function clearSessionJar(): void {
 
 export function clearSavedSession(): void {
   clearSessionJar()
+}
+
+export function hasSavedSession(): boolean {
+  return Object.keys(loadSessionJar()).length > 0
 }
 
 export function normalizeMobile(raw: string): string {
@@ -309,18 +314,43 @@ function mergeResponseCookies(jar: CookieJar, res: any): CookieJar {
   return next
 }
 
+function remainingMs(deadlineMs?: number, capMs = 12000): number {
+  if (!deadlineMs) return capMs
+  return Math.max(0, Math.min(capMs, deadlineMs - Date.now()))
+}
+
+async function raceTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  if (ms <= 0) throw new Error(timeoutMessage)
+  let timer: any = null
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(timeoutMessage)), ms)
+      }),
+    ])
+  } finally {
+    if (timer !== null) clearTimeout(timer)
+  }
+}
+
 async function request(
   url: string,
   jar: CookieJar,
-  init: { method?: string; body?: string; referer: string; accept?: string }
+  init: { method?: string; body?: string; referer: string; accept?: string; timeoutMs?: number }
 ): Promise<{ res: any; jar: CookieJar }> {
+  const timeoutMs = Math.max(1500, init.timeoutMs ?? 10000)
   const headers = browserHeaders(init.referer)
   if (init.accept) headers.accept = init.accept
   const cookie = cookieHeader(jar)
   if (cookie) headers.cookie = cookie
-  const requestInit: any = { method: init.method ?? "GET", headers }
+  const requestInit: any = {
+    method: init.method ?? "GET",
+    headers,
+    timeout: Math.max(2, Math.ceil(timeoutMs / 1000)),
+  }
   if (init.body !== undefined) requestInit.body = init.body
-  const res: any = await fetch(url, requestInit)
+  const res: any = await raceTimeout(fetch(url, requestInit), timeoutMs, "请求超时")
   return { res, jar: mergeResponseCookies(jar, res) }
 }
 
@@ -394,11 +424,16 @@ function looksUnauthorized(json: any): boolean {
   )
 }
 
-async function fetchBundleWithJar(jar: CookieJar): Promise<BundleAttempt> {
+async function fetchBundleWithJar(jar: CookieJar, deadlineMs?: number): Promise<BundleAttempt> {
+  const timeoutMs = remainingMs(deadlineMs, 10000)
+  if (timeoutMs < 800) {
+    return { result: { ok: false, error: "请求超时" }, jar, unauthorized: false }
+  }
   const { res, jar: nextJar } = await request(BUNDLE_URL, jar, {
     method: "POST",
     body: "",
     referer: "https://www.ctexcel.com/uk/personal/personalHome",
+    timeoutMs,
   })
   if (res.status === 401) {
     return { result: { ok: false, error: "登录已失效" }, jar: nextJar, unauthorized: true }
@@ -406,7 +441,7 @@ async function fetchBundleWithJar(jar: CookieJar): Promise<BundleAttempt> {
   if (!res.ok) {
     return { result: { ok: false, error: `HTTP ${res.status}` }, jar: nextJar, unauthorized: false }
   }
-  const text = await res.text()
+  const text = await raceTimeout(res.text(), remainingMs(deadlineMs, 4000), "读取响应超时")
   let json: any
   try {
     json = JSON.parse(text)
@@ -435,30 +470,37 @@ export type CaptchaChallenge = {
   jar: CookieJar
 }
 
-async function fetchPublicKey(jar: CookieJar): Promise<{ kid: string; publicKey: string; jar: CookieJar }> {
+async function fetchPublicKey(
+  jar: CookieJar,
+  deadlineMs?: number
+): Promise<{ kid: string; publicKey: string; jar: CookieJar }> {
   const { res, jar: nextJar } = await request(PUBLIC_KEY_URL, jar, {
     referer: "https://www.ctexcel.com/uk/login",
+    timeoutMs: remainingMs(deadlineMs, 8000),
   })
   if (!res.ok) throw new Error(`获取登录公钥失败（HTTP ${res.status}）`)
-  const json = JSON.parse(await res.text())
+  const json = JSON.parse(await raceTimeout(res.text(), remainingMs(deadlineMs, 4000), "读取登录公钥超时"))
   if (!json?.kid || !json?.publicKey) throw new Error("获取登录公钥失败")
   return { kid: String(json.kid), publicKey: String(json.publicKey), jar: nextJar }
 }
 
-export async function fetchCaptcha(jar: CookieJar = {}): Promise<CaptchaChallenge> {
+export async function fetchCaptcha(jar: CookieJar = {}, deadlineMs?: number): Promise<CaptchaChallenge> {
   const url = `${CAPTCHA_URL}?modularId=1&&time=${Date.now()}`
   const { res, jar: nextJar } = await request(url, jar, {
     referer: "https://www.ctexcel.com/uk/login",
     accept: "image/avif,image/webp,image/png,image/jpeg,*/*",
+    timeoutMs: remainingMs(deadlineMs, 8000),
   })
   if (!res.ok) throw new Error(`获取验证码失败（HTTP ${res.status}）`)
   let image: any = null
   try {
     let data: any = null
     if (typeof res.data === "function") {
-      data = await res.data()
+      data = await raceTimeout(res.data(), remainingMs(deadlineMs, 3000), "读取验证码超时")
     } else if (typeof res.arrayBuffer === "function") {
-      data = (globalThis as any).Data?.fromArrayBuffer?.(await res.arrayBuffer())
+      data = (globalThis as any).Data?.fromArrayBuffer?.(
+        await raceTimeout(res.arrayBuffer(), remainingMs(deadlineMs, 3000), "读取验证码超时")
+      )
     }
     image = data ? ((globalThis as any).UIImage?.fromData?.(data) ?? null) : null
   } catch {
@@ -511,18 +553,29 @@ function extractCaptchaCode(text: string): string | null {
   return digits.length === 4 ? digits : null
 }
 
-export async function recognizeCaptcha(image: any): Promise<string | null> {
-  if (!image) return null
+async function recognizeCaptchaInternal(
+  image: any,
+  deadlineMs?: number
+): Promise<{ code: string | null; available: boolean }> {
+  if (!image) return { code: null, available: true }
   const vision: any = (globalThis as any).Vision
-  if (!vision?.recognizeText) return null
+  if (!vision?.recognizeText) return { code: null, available: false }
   const candidates: string[] = []
+  let succeededOnce = false
   for (const candidateImage of [upscaleForOcr(image), image]) {
+    const budget = remainingMs(deadlineMs, 3000)
+    if (budget < 400) break
     try {
-      const result = await vision.recognizeText(candidateImage, {
-        recognitionLevel: "accurate",
-        recognitionLanguages: ["en"],
-        usesLanguageCorrection: false,
-      })
+      const result = await raceTimeout<any>(
+        vision.recognizeText(candidateImage, {
+          recognitionLevel: "accurate",
+          recognitionLanguages: ["en"],
+          usesLanguageCorrection: false,
+        }),
+        budget,
+        "OCR超时"
+      )
+      succeededOnce = true
       if (result?.text) candidates.push(String(result.text))
       if (Array.isArray(result?.candidates)) {
         for (const item of result.candidates) {
@@ -536,10 +589,15 @@ export async function recognizeCaptcha(image: any): Promise<string | null> {
     }
     for (const candidate of candidates) {
       const code = extractCaptchaCode(candidate)
-      if (code) return code
+      if (code) return { code, available: true }
     }
   }
-  return null
+  return { code: null, available: succeededOnce }
+}
+
+export async function recognizeCaptcha(image: any): Promise<string | null> {
+  const { code } = await recognizeCaptchaInternal(image)
+  return code
 }
 
 type LoginAttempt = {
@@ -554,9 +612,10 @@ async function loginOnce(
   mobile: string,
   password: string,
   verifyCode: string,
-  jar: CookieJar
+  jar: CookieJar,
+  deadlineMs?: number
 ): Promise<LoginAttempt> {
-  const keyInfo = await fetchPublicKey(jar)
+  const keyInfo = await fetchPublicKey(jar, deadlineMs)
   const aesKey = randomHex(16)
   const iv = randomHex(32)
   const payload = { mobile, password, verifyCode, type: 1 }
@@ -571,8 +630,9 @@ async function loginOnce(
     method: "POST",
     body: JSON.stringify(envelope),
     referer: "https://www.ctexcel.com/uk/login",
+    timeoutMs: remainingMs(deadlineMs, 8000),
   })
-  const text = await res.text()
+  const text = await raceTimeout(res.text(), remainingMs(deadlineMs, 4000), "读取登录响应超时")
   let json: any = null
   try {
     json = JSON.parse(text)
@@ -625,15 +685,32 @@ export async function loginWithCaptcha(
   return { ok: attempt.ok, error: attempt.error }
 }
 
-async function loginAutomatically(mobile: string, password: string): Promise<LoginAttempt> {
+async function loginAutomatically(
+  mobile: string,
+  password: string,
+  options: { maxAttempts?: number; deadlineMs?: number } = {}
+): Promise<LoginAttempt> {
+  const maxAttempts = options.maxAttempts ?? 6
+  const deadlineMs = options.deadlineMs
   let lastError = "自动识别验证码失败，请打开 App 手动输入验证码登录"
-  // Background widget refreshes get a few extra captcha tries: one OCR miss
-  // should not leave stale data on screen until the next refresh cycle.
-  for (let attemptIndex = 0; attemptIndex < 6; attemptIndex++) {
-    const challenge = await fetchCaptcha({})
-    const code = await recognizeCaptcha(challenge.image)
+  // Background widget refreshes get fewer attempts within a strict time budget
+  // so Widget.present() is never delayed past the system view timeout.
+  for (let attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex++) {
+    if (deadlineMs && remainingMs(deadlineMs, 5000) < 1200) {
+      return { ok: false, error: "登录超时，请稍后重试或打开 App 登录", jar: {}, retryable: false }
+    }
+    const challenge = await fetchCaptcha({}, deadlineMs)
+    const { code, available } = await recognizeCaptchaInternal(challenge.image, deadlineMs)
+    if (!available) {
+      return {
+        ok: false,
+        error: "后台自动识别不可用，请打开 App 登录刷新",
+        jar: {},
+        retryable: false,
+      }
+    }
     if (!code) continue
-    const attempt = await loginOnce(mobile, password, code, challenge.jar)
+    const attempt = await loginOnce(mobile, password, code, challenge.jar, deadlineMs)
     if (attempt.ok) return attempt
     lastError = attempt.error
     if (!attempt.retryable) return attempt
@@ -647,8 +724,11 @@ async function loginAutomatically(mobile: string, password: string): Promise<Log
 
 export async function fetchBundle(
   settings: Settings,
-  options: { forceLogin?: boolean } = {}
+  options: { forceLogin?: boolean; deadlineMs?: number; inWidget?: boolean } = {}
 ): Promise<FetchResult> {
+  const deadlineMs = options.deadlineMs
+  const maxRounds = options.inWidget ? 1 : 2
+  const maxCaptchaAttempts = options.inWidget ? 2 : 6
   try {
     const storedJar = options.forceLogin ? {} : loadSessionJar()
     const legacyJar =
@@ -656,7 +736,7 @@ export async function fetchBundle(
     const initialJar = Object.keys(storedJar).length > 0 ? storedJar : legacyJar
 
     if (Object.keys(initialJar).length > 0) {
-      const attempt = await fetchBundleWithJar(initialJar)
+      const attempt = await fetchBundleWithJar(initialJar, deadlineMs)
       if (attempt.result.ok) {
         saveSessionJar(attempt.jar)
         return attempt.result
@@ -673,19 +753,23 @@ export async function fetchBundle(
 
     // Session missing/expired (or a forced login): log in with the saved
     // account + password in the background, captcha included, then fetch.
-    // If the fresh session is rejected right away, retry the whole login
-    // once instead of giving up until the next widget refresh.
-    for (let round = 0; round < 2; round++) {
-      const login = await loginAutomatically(mobile, password)
+    for (let round = 0; round < maxRounds; round++) {
+      if (deadlineMs && remainingMs(deadlineMs, 5000) < 1200) {
+        return { ok: false, error: "登录超时，请稍后重试或打开 App 登录" }
+      }
+      const login = await loginAutomatically(mobile, password, {
+        maxAttempts: maxCaptchaAttempts,
+        deadlineMs,
+      })
       if (!login.ok) return { ok: false, error: login.error }
       saveSessionJar(login.jar)
 
-      const attempt = await fetchBundleWithJar(login.jar)
+      const attempt = await fetchBundleWithJar(login.jar, deadlineMs)
       if (attempt.result.ok) {
         saveSessionJar(attempt.jar)
         return attempt.result
       }
-      if (!attempt.unauthorized || round === 1) return attempt.result
+      if (!attempt.unauthorized || round === maxRounds - 1) return attempt.result
       clearSessionJar()
     }
     return { ok: false, error: "登录已失效" }
@@ -703,5 +787,11 @@ export function saveCache(bundle: Bundle): void {
 }
 
 export function loadCache(): Bundle | null {
-  return Storage.get<Bundle>(CACHE_KEY)
+  try {
+    const raw = Storage.get<Bundle>(CACHE_KEY)
+    if (!raw || typeof raw !== "object" || typeof raw.dataRemainMB !== "number") return null
+    return raw
+  } catch {
+    return null
+  }
 }

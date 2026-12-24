@@ -22,6 +22,7 @@ import {
   loadSettings,
   loginWithCaptcha,
   normalizeMobile,
+  PREVIEW_GUARD_KEY,
   recognizeCaptcha,
   savePassword,
   saveSettings,
@@ -212,9 +213,16 @@ export function SettingsPage() {
     if (!persist()) return
     Widget.reloadAll()
     try {
+      Storage.set(PREVIEW_GUARD_KEY, Date.now())
       await Widget.preview({ family })
     } catch (error) {
       setStatus(`预览失败：${String(error)}`)
+    } finally {
+      try {
+        Storage.remove(PREVIEW_GUARD_KEY)
+      } catch {
+        // ignore
+      }
     }
   }
 
