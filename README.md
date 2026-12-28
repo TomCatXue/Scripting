@@ -26,6 +26,7 @@
 | <img src="https://usemagpie.ai/favicon.ico" height="20" /> | **[DailyAIBill](./DailyAIBill)** | 每日 AI 账单：把 magpie 记录的 AI 用量打印成小票。总费用、请求/错误、Token 与缓存命中、连续使用天数，AGENT → 模型两级费用明细与堆叠占比。可配预算进度与汇率 | `Small / Medium / Large` · 小票质感 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/DailyAIBill)** / **[说明](./DailyAIBill/README.md)** |
 |  | **[CTExcel](./CTExcel)** | CTExcel（中国电信欧洲）套餐余量小组件：仪表盘 / 健身圆环 / 极简无框三种风格、液态玻璃与深浅色自适应、手机号中间三位脱敏开关、验证码自动识别登录与后台续期 | `Small / Medium / Large` · 锁屏组件 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/CTExcel)** / **[说明](./CTExcel/README.md)** |
 | 📦 | **[ParcelPal](./ParcelPal)** | 包裹助手：自动同步淘宝 / 菜鸟 / 京东 / 拼多多 / 丰巢 / 唯品会 / 得物快递与取件码，支持驿站匹配、位置提醒、实时活动、小组件刷新与快捷指令识别 | `Small / Medium / Large` · 锁屏与实时活动 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/ParcelPal)** / **[说明](./ParcelPal/README.md)** |
+| ✈️ | **[高铁机票](./高铁机票)** | 把 12306 火车票、航班行程、电子登机牌和乘车码放在一起：12306 官方扫码/网页登录、航旅纵横等平台系统日历桥接、Apple 钱包 `.pkpass` 登机牌与真实码值、四种小组件样式 | `Small / Medium / Large` · 锁屏 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/高铁机票)** / **[说明](./高铁机票/README.md)** |
 
 ## 目录结构
 
@@ -105,6 +106,20 @@ Scripting/
     ├── utils/         # 各平台同步、解析、提醒与小组件调度
     ├── tests/         # 签收状态判定与同步回归测试
     └── README.md      # 功能与开发说明
+└── 高铁机票/          # 脚本 7：高铁机票
+    ├── script.json    # 项目配置（含订阅 remoteResource、图标、版本）
+    ├── index.tsx      # App 入口（行程 / 出行码 / 我的）
+    ├── widget.tsx     # 小组件入口（系统行程卡 / 登机牌 / 铁路车票 / 日程）
+    ├── app_intents.tsx# 小组件刷新与切换行程
+    ├── railway12306.ts# 12306 Cookie、扫码/网页登录与只读订单
+    ├── calendar.ts    # 航旅纵横等平台系统日历桥接与字段解析
+    ├── pkpass.ts      # Apple 钱包登机牌与条码解析
+    ├── importText.ts  # 粘贴行程文本识别
+    ├── store.ts       # 本地存储、同步状态与共享快照
+    ├── sync.ts        # 12306 + 日历合并同步
+    ├── ui/            # 页面、卡片与小组件视图
+    ├── tests/         # 原生回归测试
+    └── README.md      # 功能、边界与验证说明
 ```
 
 ## 订阅方式
@@ -132,6 +147,9 @@ node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/entry.test.ts"
 
 # 运行 ParcelPal 签收状态与同步回归测试
 node --import "./ParcelPal/tests/register.mjs" "./ParcelPal/tests/signed_status.test.ts"
+
+# 运行高铁机票行程解析、12306 与同步回归测试
+node --import "./高铁机票/tests/register.mjs" "./高铁机票/tests/core.test.ts"
 ```
 
 ## License

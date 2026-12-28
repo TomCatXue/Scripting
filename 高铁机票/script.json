@@ -1,0 +1,31 @@
+{
+  "name": "高铁机票",
+  "entry": "index.tsx",
+  "icon": "airplane.circle.fill",
+  "color": "rgba(15, 118, 255, 1)",
+  "version": "1.0.0",
+  "description": "12306 rail tickets, flights, boarding passes and travel widgets in one place.",
+  "author": {
+    "name": "TomCatXue",
+    "homepage": "https://github.com/TomCatXue",
+    "email": null
+  },
+  "contributors": [],
+  "localizedNames": {
+    "zh": "高铁机票",
+    "zh-Hans": "高铁机票",
+    "en": "Rail & Flights"
+  },
+  "localizedDescriptions": {
+    "zh": "把 12306 火车票、航班行程、电子登机牌和乘车码放在一起：支持 12306 官方扫码/网页登录、航旅纵横等平台通过系统日历桥接、Apple 钱包 .pkpass 登机牌导入，并提供系统行程卡、登机牌、铁路车票和日程列表四种桌面与锁屏小组件。",
+    "en": "Rail tickets, flights, boarding passes and travel widgets in one place, with 12306 login, calendar bridge and Apple Wallet pass import."
+  },
+  "permissions": null,
+  "intentInputTypes": [],
+  "runInApp": true,
+  "remoteResource": {
+    "url": "https://github.com/TomCatXue/Scripting/tree/main/高铁机票",
+    "autoUpdateInterval": 86400,
+    "hash": ""
+  }
+}
