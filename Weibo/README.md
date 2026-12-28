@@ -43,6 +43,12 @@ https://github.com/TomCatXue/Scripting/tree/main/Weibo
 热搜接口：`https://weibointl.api.weibo.cn/portal.php?ct=feed&a=search_hot`
 > 旧接口 `a=search_topic` 已返回空数据，实时数据已迁移至 `a=search_hot`。
 
+请求自带 **8 秒超时**（小组件运行时约 16 秒拿不到视图就会报 `The widget script timed out waiting for a view`）：
+
+- 成功：写入缓存（`Storage` key `hotsearch_cache`）并展示最新数据
+- 超时 / 失败：回退到上次成功的缓存，小组件的时钟图标变橙色提示数据非最新
+- 两者都没有：展示“暂时不可用”提示，不会空着等超时
+
 ## 深链方案
 
 点击小组件条目 → 通过 `Script.createRunURLScheme` 唤起本脚本（带 `action=open` 参数）→ 主 App 环境根据 `client` 设置选择跳转方式：
