@@ -1,4 +1,5 @@
-import { normalizeTripCode, type Trip, type TripTicket } from "./model"
+import { normalizeTripCode, tripStatusOf, type Trip, type TripTicket } from "./model"
+import { saveTripCode, tripCodeKey } from "./codes"
 
 declare const fetch: any
 
@@ -20,6 +21,7 @@ export interface RailCookie {
 export interface RailLoginStatus {
   loggedIn: boolean
   error?: string
+  expired?: boolean
 }
 
 export interface RailQrChallenge {
@@ -278,7 +280,8 @@ export async function checkRailLogin(): Promise<RailLoginStatus> {
     if (init?.data?.user_status !== undefined && init?.data?.user_status !== null) return { loggedIn: true }
     return { loggedIn: false }
   } catch (error) {
-    return { loggedIn: false, error: (error as Error)?.message ?? String(error) }
+    const rail = error instanceof RailwayError ? error : new RailwayError("unknown", String((error as Error)?.message ?? error))
+    return { loggedIn: false, error: rail.message, expired: rail.code === "expired" }
   }
 }
 
@@ -404,6 +407,7 @@ function mapTicket(ticket: any): TripTicket {
     cabin: firstText(ticket?.seat_type_name, ticket?.seat_type_code) || undefined,
     status: firstText(ticket?.ticket_status_name, ticket?.ticket_status_code) || undefined,
     price: price === null ? undefined : `¥${price.toFixed(price % 1 ? 1 : 0)}`,
+    extTicketNo: firstText(ticket?.ext_ticket_no, ticket?.extTicketNo) || undefined,
   }
 }
 
@@ -462,6 +466,7 @@ export function mapRailOrder(order: any, now = Date.now()): Trip | null {
     ticketCount: Number(order.ticket_totalnum) || tickets.length || passengers.length || 1,
     orderNo: sequence || undefined,
     price: priceSum > 0 ? `¥${priceSum.toFixed(priceSum % 1 ? 1 : 0)}` : undefined,
+    extTicketNo: first?.extTicketNo,
     statusText,
     createdAt: now,
     updatedAt: now,
@@ -470,38 +475,101 @@ export function mapRailOrder(order: any, now = Date.now()): Trip | null {
 
 export async function queryRailOrders(pageSize = 50): Promise<any[]> {
   const today = new Date()
-  const start = new Date(today)
-  start.setDate(start.getDate() - 30)
+  const orderStart = new Date(today)
+  orderStart.setDate(orderStart.getDate() - 30)
+  const travelEnd = new Date(today)
+  travelEnd.setDate(travelEnd.getDate() + 29)
   const rows: any[] = []
-  for (let page = 0; page < 3; page++) {
-    const json = await requestForm("/otn/queryOrder/queryMyOrder", {
-      come_from_flag: "my_order",
-      pageIndex: page,
-      pageSize,
-      query_where: "G",
-      queryStartDate: ymd(start),
-      queryEndDate: ymd(today),
-      queryType: 1,
-      sequeue_train_name: "",
-    }, "/otn/view/train_order.html")
-    const list = json?.data?.OrderDTODataList
-    if (!Array.isArray(list)) break
-    rows.push(...list)
-    if (list.length < pageSize) break
+  const queries = [
+    { queryType: 1, queryStartDate: ymd(orderStart), queryEndDate: ymd(today) },
+    { queryType: 2, queryStartDate: ymd(today), queryEndDate: ymd(travelEnd) },
+  ]
+  for (const query of queries) {
+    try {
+      for (let page = 0; page < 3; page++) {
+        const json = await requestForm("/otn/queryOrder/queryMyOrder", {
+          come_from_flag: "my_order",
+          pageIndex: page,
+          pageSize,
+          query_where: "G",
+          queryStartDate: query.queryStartDate,
+          queryEndDate: query.queryEndDate,
+          queryType: query.queryType,
+          sequeue_train_name: "",
+        }, "/otn/view/train_order.html")
+        const list = json?.data?.OrderDTODataList
+        if (!Array.isArray(list)) break
+        rows.push(...list)
+        if (list.length < pageSize) break
+      }
+    } catch (error) {
+      if (query.queryType === 1) throw error
+    }
   }
-  return rows
+  const seen = new Set<string>()
+  return rows.filter(order => {
+    const key = String(order?.sequence_no || order?.order_no || order?.order_id || JSON.stringify(order))
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+export async function fetchRailItineraryNotice(extTicketNo: string): Promise<{ imageBase64: string; notice?: any } | null> {
+  const ticketNo = String(extTicketNo ?? "").trim()
+  if (!ticketNo) return null
+  const json = await requestForm("/otn/psr/getItineraryNotice", { ext_ticket_no: ticketNo }, `/otn/view/ticket_notice.html?${ticketNo}`)
+  const notice = json?.data?.itinerary_notice
+  let image = String(notice?.qrcode ?? "").trim()
+  if (!image) return null
+  image = image.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "")
+  return { imageBase64: image, notice }
+}
+
+async function saveRailItineraryCodes(trips: Trip[], now = Date.now()): Promise<number> {
+  const candidates = trips
+    .filter(trip => trip.source === "12306" && trip.extTicketNo && tripStatusOf(trip, now) !== "cancelled")
+    .sort((a, b) => new Date(a.departAt).getTime() - new Date(b.departAt).getTime())
+    .slice(0, 2)
+  let saved = 0
+  for (const trip of candidates) {
+    try {
+      const notice = await fetchRailItineraryNotice(trip.extTicketNo!)
+      if (!notice?.imageBase64) continue
+      const key = tripCodeKey(trip)
+      const ok = saveTripCode(key, {
+        value: "",
+        format: "qr",
+        imageBase64: notice.imageBase64,
+        source: "12306",
+        importedAt: now,
+        altText: `${trip.code} ${trip.passengers?.[0] ? `${trip.passengers[0]} ` : ""}电子客票`,
+        notice: "12306 行程信息提示，不作为乘车凭证；动态检票码请打开 12306 App",
+      })
+      if (ok) saved++
+    } catch {
+      // 信息单接口可能受登录态、票种或风控影响，失败不拖垮订单同步
+    }
+  }
+  return saved
 }
 
 export async function refreshRail12306(): Promise<RailRefreshResult> {
   if (!hasRailCookies()) return { ok: false, state: "off", trips: [], error: "未登录 12306" }
   const status = await checkRailLogin()
   if (!status.loggedIn) {
-    return { ok: false, state: "expired", trips: [], error: status.error || "12306 登录已失效" }
+    return {
+      ok: false,
+      state: status.expired || !status.error ? "expired" : "error",
+      trips: [],
+      error: status.error || "12306 登录已失效",
+    }
   }
   try {
     const orders = await queryRailOrders()
     const now = Date.now()
     const trips = orders.map(order => mapRailOrder(order, now)).filter((trip): trip is Trip => !!trip)
+    await saveRailItineraryCodes(trips, now)
     return { ok: true, state: "ok", trips }
   } catch (error) {
     const rail = error instanceof RailwayError ? error : new RailwayError("unknown", String((error as Error)?.message ?? error))

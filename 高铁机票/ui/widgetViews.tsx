@@ -11,6 +11,7 @@ import {
 } from "../model"
 import { resolveWidgetStyle, type WidgetSnapshot, type WidgetStyle } from "../store"
 import { NextTripIntent, RefreshTripsIntent } from "../app_intents"
+import { PlatformIcon } from "./platformIcon"
 
 function parameterStyle(raw: unknown, fallback: WidgetStyle): WidgetStyle {
   const value = String(raw ?? "").trim()
@@ -81,7 +82,7 @@ function AutoSmall(props: { trip: WidgetTrip; now: number }) {
   return (
     <VStack alignment="leading" spacing={7} padding={14} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="systemBackground" widgetBackground="systemBackground">
       <HStack spacing={7}>
-        <Image systemName={KIND_META[trip.kind].icon} font={15} fontWeight="semibold" foregroundStyle={color} />
+        <PlatformIcon id={trip.source} size={20} />
         <Text font={12} fontWeight="semibold" foregroundStyle="secondaryLabel">{trip.kind === "rail" ? "火车" : "航班"} · {trip.code}</Text>
         <Spacer />
         <Text font={10} foregroundStyle="secondaryLabel">{statusLabel(trip.status)}</Text>
@@ -115,7 +116,7 @@ function AutoMedium(props: { trip: WidgetTrip; next?: WidgetTrip; now: number })
   return (
     <VStack alignment="leading" spacing={10} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="systemBackground" widgetBackground="systemBackground">
       <HStack spacing={8}>
-        <Image systemName={KIND_META[trip.kind].icon} font={17} fontWeight="semibold" foregroundStyle={color} />
+        <PlatformIcon id={trip.source} size={22} />
         <Text font={13} fontWeight="bold">{trip.code}</Text>
         <Text font={11} foregroundStyle="secondaryLabel">{SOURCE_META[trip.source]?.name ?? ""} · {dayLabel(trip.departAt, now)}</Text>
         <Spacer />
@@ -159,7 +160,10 @@ function AutoLarge(props: { trip: WidgetTrip; trips: WidgetTrip[]; now: number }
         <ActionButtons compact />
       </HStack>
       <VStack alignment="leading" spacing={3}>
-        <Text font={13} fontWeight="semibold" foregroundStyle={color}>{trip.code} · {trip.kind === "rail" ? "火车" : "航班"}</Text>
+        <HStack spacing={5}>
+          <PlatformIcon id={trip.source} size={20} />
+          <Text font={13} fontWeight="semibold" foregroundStyle={color}>{trip.code} · {trip.kind === "rail" ? "火车" : "航班"}</Text>
+        </HStack>
         <HStack spacing={8}>
           <Text font={30} fontWeight="bold" fontDesign="rounded" lineLimit={1} minScaleFactor={0.55}>{shortPlace(trip.from, trip.fromCode)}</Text>
           <Image systemName={trip.kind === "flight" ? "airplane" : "arrow.right"} font={17} foregroundStyle={color} />
@@ -219,7 +223,7 @@ function BoardingView(props: { trip: WidgetTrip; family: string; now: number; ne
   return (
     <VStack alignment="leading" spacing={medium || large ? 10 : 7} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background={bg} widgetBackground={bg}>
       <HStack spacing={6}>
-        <Image systemName="airplane" font={14} fontWeight="semibold" foregroundStyle="#64D2FF" />
+        <PlatformIcon id={trip.source} size={18} />
         <Text font={10} fontWeight="bold" foregroundStyle="#64D2FF">BOARDING PASS</Text>
         <Spacer />
         <Text font={11} fontWeight="semibold" foregroundStyle="#FFFFFF">{trip.code}</Text>
@@ -272,6 +276,7 @@ function RailView(props: { trip: WidgetTrip; family: string; now: number; next?:
   return (
     <VStack alignment="leading" spacing={medium || large ? 10 : 7} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="#F7F4EE" widgetBackground="#F7F4EE">
       <HStack spacing={6}>
+        <PlatformIcon id={trip.source} size={18} />
         <Text font={10} fontWeight="bold" foregroundStyle="#D93A32">TRAIN TICKET</Text>
         <Spacer />
         <Text font={12} fontWeight="bold" foregroundStyle="#1C1C1E">{trip.code}</Text>
@@ -331,7 +336,7 @@ function AgendaView(props: { trips: WidgetTrip[]; family: string; now: number; t
       </HStack>
       {trips.slice(0, count).map((item, index) => (
         <HStack key={item.id} spacing={8}>
-          <VStack frame={{ width: 3, height: large ? 38 : 32 }} background={item.kind === "rail" ? "#E5484D" : "#0A84FF"} clipShape={{ type: "capsule", style: "continuous" }} />
+          <PlatformIcon id={item.source} size={large ? 30 : 24} />
           <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
             <HStack spacing={5}>
               <Text font={large ? 13 : 11} fontWeight="bold" lineLimit={1}>{item.code}</Text>
@@ -349,15 +354,15 @@ function AgendaView(props: { trips: WidgetTrip[]; family: string; now: number; t
 function AccessoryRectangular(props: { trip: WidgetTrip; now: number }) {
   const { trip, now } = props
   return (
-    <VStack alignment="leading" spacing={2} padding={2} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+    <VStack alignment="leading" spacing={2} padding={4} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} foregroundStyle="white">
       <HStack spacing={4}>
-        <Image systemName={KIND_META[trip.kind].icon} font={11} />
+        <Image systemName={KIND_META[trip.kind].icon} font={11} foregroundStyle="white" />
         <Text font={11} fontWeight="bold" lineLimit={1}>{trip.code}</Text>
         <Spacer />
         <Text font={11} fontWeight="semibold">{timeOf(trip.departAt)}</Text>
       </HStack>
       <Text font={13} fontWeight="bold" lineLimit={1}>{shortPlace(trip.from, trip.fromCode)} → {shortPlace(trip.to, trip.toCode)}</Text>
-      <Text font={10} foregroundStyle="secondaryLabel" lineLimit={1}>{dayLabel(trip.departAt, now)} · {trip.gate ? `口 ${trip.gate}` : seatText(trip)}</Text>
+      <Text font={10} foregroundStyle="rgba(255,255,255,0.7)" lineLimit={1}>{dayLabel(trip.departAt, now)} · {trip.gate ? `口 ${trip.gate}` : seatText(trip)}</Text>
     </VStack>
   )
 }
@@ -365,16 +370,16 @@ function AccessoryRectangular(props: { trip: WidgetTrip; now: number }) {
 function AccessoryCircular(props: { trip: WidgetTrip; now: number }) {
   const { trip } = props
   return (
-    <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-      <Image systemName={KIND_META[trip.kind].icon} font={13} />
+    <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} foregroundStyle="white">
+      <Image systemName={KIND_META[trip.kind].icon} font={13} foregroundStyle="white" />
       <Text font={13} fontWeight="bold" lineLimit={1}>{timeOf(trip.departAt)}</Text>
-      <Text font={8} foregroundStyle="secondaryLabel" lineLimit={1}>{trip.code}</Text>
+      <Text font={8} foregroundStyle="rgba(255,255,255,0.7)" lineLimit={1}>{trip.code}</Text>
     </VStack>
   )
 }
 
 function AccessoryInline(props: { trip: WidgetTrip }) {
-  return <Text font={13} fontWeight="semibold" lineLimit={1}>{`${props.trip.code} ${timeOf(props.trip.departAt)} ${shortPlace(props.trip.from, props.trip.fromCode)}→${shortPlace(props.trip.to, props.trip.toCode)}`}</Text>
+  return <Text font={13} fontWeight="semibold" foregroundStyle="white" lineLimit={1}>{`${props.trip.code} ${timeOf(props.trip.departAt)} ${shortPlace(props.trip.from, props.trip.fromCode)}→${shortPlace(props.trip.to, props.trip.toCode)}`}</Text>
 }
 
 export function WidgetView(props: {

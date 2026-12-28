@@ -5,11 +5,14 @@ export type CodeFormat = "qr" | "code128" | "pdf417" | "aztec" | "unsupported"
 export interface StoredTripCode {
   value: string
   format: CodeFormat
+  /** 官方接口直接签发的图片二维码（例如 12306 行程信息提示） */
+  imageBase64?: string
   altText?: string
-  source: "manual" | "pkpass"
+  source: "manual" | "pkpass" | "12306"
   importedAt: number
   passLabel?: string
   serial?: string
+  notice?: string
 }
 
 const CODES_KEY = "trippal.codes.v1"
@@ -52,7 +55,8 @@ export function getCodeForTrip(trip: Trip): StoredTripCode | null {
 }
 
 export function hasTripCode(trip: Trip): boolean {
-  return !!getCodeForTrip(trip)?.value
+  const code = getCodeForTrip(trip)
+  return !!code && (!!code.value || !!code.imageBase64)
 }
 
 export function saveTripCode(key: string, code: StoredTripCode): boolean {

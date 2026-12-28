@@ -16,11 +16,11 @@ import {
   KIND_META,
   SOURCE_META,
   dayLabel,
+  isActiveTrip,
   routeText,
-  statusLabel,
+  sortTrips,
   timeOf,
   tripStatusOf,
-  upcomingTrips,
   type Trip,
 } from "../model"
 import {
@@ -36,12 +36,14 @@ import { C, FONT, GAP } from "../theme"
 import { barRuns, code128B } from "../utils/code128"
 import { Card, EmptyState, NavRow, Note, Page, Rows, Tag, Title, WideButton } from "./kit"
 import { AddTripPage } from "./AddTripPage"
-import { Login12306Page } from "./Login12306"
 import { TripTicketStub } from "./tripCard"
+import { PlatformsPage } from "./PlatformsPage"
+import { PlatformIcon } from "./platformIcon"
+import { connectedPlatforms, officialUrlForTrip } from "../platforms"
 
 function Bars(props: { value: string; width: number; height: number }) {
   let runs: Array<{ black: boolean; width: number }> = []
-  try { runs = barRuns(code128B(props.value)) } catch { return null }
+  try { runs = barRuns(code128B(props.value)) } catch { return <Text font={FONT.note} foregroundStyle={C.secondary}>该码值无法用 Code 128 编码</Text> }
   if (!runs.length) return null
   const total = runs.reduce((sum, run) => sum + run.width, 0)
   const unit = props.width / total
@@ -56,17 +58,31 @@ function Bars(props: { value: string; width: number; height: number }) {
 
 function codeSubtitle(code: StoredTripCode): string {
   const alt = code.altText ? ` · ${code.altText}` : ""
-  return `${code.source === "pkpass" ? "Apple 钱包登机牌" : "手动导入"} · ${codeFormatLabel(code.format)}${alt}`
+  const source = code.source === "pkpass" ? "Apple 钱包登机牌" : code.source === "12306" ? "12306 官方签发" : "手动导入"
+  return `${source} · ${codeFormatLabel(code.format)}${alt}`
+}
+
+function codeImage(code: StoredTripCode): UIImage | null {
+  if (!code.imageBase64) return null
+  try {
+    const data = Data.fromBase64String(code.imageBase64)
+    return data ? UIImage.fromData(data) : null
+  } catch {
+    return null
+  }
 }
 
 function BigCodeView(props: { trip: Trip; code: StoredTripCode }) {
   const dismiss = Navigation.useDismiss()
   const width = Math.min(Device.screen.width - 36, 390)
+  const image = codeImage(props.code)
   return (
     <ZStack frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="white" contentShape="rect" onTapGesture={dismiss}>
       <VStack spacing={18} padding={18} foregroundStyle="black">
         <Text font={22} fontWeight="bold" foregroundStyle="black">{props.trip.code}</Text>
-        {props.code.format === "qr" ? (
+        {image ? (
+          <Image image={image} resizable antialiased interpolation="high" scaleToFit frame={{ width: Math.min(Device.screen.width - 64, 320), height: Math.min(Device.screen.width - 64, 320) }} />
+        ) : props.code.format === "qr" ? (
           <QRImage data={props.code.value} size={Math.min(Device.screen.width - 64, 320)} />
         ) : props.code.format === "code128" ? (
           <Bars value={props.code.value} width={width} height={150} />
@@ -74,7 +90,7 @@ function BigCodeView(props: { trip: Trip; code: StoredTripCode }) {
           <Image systemName="exclamationmark.triangle.fill" font={64} foregroundStyle="gray" />
         )}
         <Text font={16} fontWeight="semibold" foregroundStyle="black" multilineTextAlignment="center">
-          {props.code.format === "qr" || props.code.format === "code128" ? (props.code.altText || "请调高屏幕亮度后出示") : "该格式暂不能在本机重绘，请打开官方 App 或 Apple 钱包"}
+          {image || props.code.format === "qr" || props.code.format === "code128" ? (props.code.altText || props.code.notice || "请调高屏幕亮度后出示") : "该格式暂不能在本机重绘，请打开官方 App 或 Apple 钱包"}
         </Text>
         <Text font={13} foregroundStyle="gray" multilineTextAlignment="center">点任意位置关闭</Text>
       </VStack>
@@ -84,7 +100,8 @@ function BigCodeView(props: { trip: Trip; code: StoredTripCode }) {
 
 export function CodeTab(props: { trips: Trip[]; onClose: () => void; onChanged: () => void }) {
   const now = Date.now()
-  const active = upcomingTrips(props.trips, now)
+  const active = sortTrips(props.trips.filter(trip => isActiveTrip(trip, now) || !!getCodeForTrip(trip)), now)
+  const connected = connectedPlatforms(props.trips)
   const [selectedId, setSelectedId] = useState(() => active[0]?.id ?? "")
   const selected = active.find(trip => trip.id === selectedId) ?? active[0]
   const code = selected ? getCodeForTrip(selected) : null
@@ -123,7 +140,7 @@ export function CodeTab(props: { trips: Trip[]; onClose: () => void; onChanged: 
 
   async function openOfficial(trip: Trip) {
     try {
-      await Safari.openURL(trip.kind === "rail" ? "https://kyfw.12306.cn/otn/view/index.html" : "https://www.umetrip.com")
+      await Safari.openURL(officialUrlForTrip(trip))
     } catch { }
   }
 
@@ -169,7 +186,7 @@ export function CodeTab(props: { trips: Trip[]; onClose: () => void; onChanged: 
                 <HStack spacing={10} padding={{ horizontal: 16, top: 15, bottom: 10 }}>
                   <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
                     <Text font={FONT.note} foregroundStyle={C.secondary}>{selected.kind === "flight" ? "电子登机牌" : "电子客票"}</Text>
-                    <Text font={FONT.title} fontWeight="bold">{code ? "已保存真实码值" : "动态码请打开官方 App"}</Text>
+                    <Text font={FONT.title} fontWeight="bold">{code ? (code.source === "12306" ? "已获取 12306 电子客票二维码" : "已保存真实码值") : "动态码请打开官方 App"}</Text>
                   </VStack>
                   <Tag text={SOURCE_META[selected.source]?.name ?? selected.source} color={KIND_META[selected.kind].color as any} />
                 </HStack>
@@ -190,7 +207,16 @@ export function CodeTab(props: { trips: Trip[]; onClose: () => void; onChanged: 
                 <VStack frame={{ height: 0.5 }} background={C.separator} />
                 {code ? (
                   <VStack spacing={12} padding={{ horizontal: 16, vertical: 18 }} frame={{ maxWidth: "infinity" }}>
-                    {code.format === "qr" ? (
+                    {codeImage(code) ? (
+                      <Button buttonStyle="plain" action={() => { void Navigation.present({ element: <BigCodeView trip={selected} code={code} />, modalPresentationStyle: "fullScreen" }) }}>
+                        <VStack spacing={8}>
+                          <VStack padding={10} background="white" clipShape={{ type: "rect", cornerRadius: 16, style: "continuous" }}>
+                            <Image image={codeImage(code)!} resizable antialiased interpolation="high" scaleToFit frame={{ width: 190, height: 190 }} />
+                          </VStack>
+                          <Text font={FONT.label} foregroundStyle={C.secondary}>点二维码放大出示</Text>
+                        </VStack>
+                      </Button>
+                    ) : code.format === "qr" ? (
                       <Button buttonStyle="plain" action={() => { void Navigation.present({ element: <BigCodeView trip={selected} code={code} />, modalPresentationStyle: "fullScreen" }) }}>
                         <VStack spacing={8}>
                           <VStack padding={10} background="white" clipShape={{ type: "rect", cornerRadius: 16, style: "continuous" }}>
@@ -216,6 +242,7 @@ export function CodeTab(props: { trips: Trip[]; onClose: () => void; onChanged: 
                       </VStack>
                     )}
                     <Text font={FONT.label} foregroundStyle={C.secondary} multilineTextAlignment="center">{codeSubtitle(code)}</Text>
+                    {code.notice ? <Text font={FONT.note} foregroundStyle={C.orange} multilineTextAlignment="center">{code.notice}</Text> : null}
                     <Text font={FONT.note} foregroundStyle={C.tertiary} multilineTextAlignment="center">码值只保存在本机 Keychain；动态码可能过期，请以官方 App 为准。</Text>
                     <HStack spacing={8}>
                       <Button title="更新码值" systemImage="square.and.pencil" action={() => { void setManualCode(selected) }} />
@@ -240,9 +267,20 @@ export function CodeTab(props: { trips: Trip[]; onClose: () => void; onChanged: 
             <Note text="登机牌/乘车码可能让你通过安检或乘车，请勿截图分享给不认识的人。航旅纵横与 12306 的动态码仅在其官方 App 内出示。" />
           </VStack>
         ) : (
-          <EmptyState icon="qrcode" title="还没有出行码" text="先连接行程，再在详情里导入官方静态码值或 .pkpass 登机牌。">
+          <EmptyState
+            icon={connected.length ? "checkmark.shield" : "qrcode"}
+            title={connected.length ? "平台已连接，等待出行码" : "还没有出行码"}
+            text={connected.length
+              ? `已连接 ${connected.length} 个平台。进入对应平台读取行程，12306 登录后会自动获取官方电子客票二维码。`
+              : "先连接行程，再在详情里导入官方静态码值或 .pkpass 登机牌。"}
+          >
+            {connected.length ? (
+              <HStack spacing={8}>
+                {connected.map(item => <PlatformIcon key={item.id} id={item.id} size={38} />)}
+              </HStack>
+            ) : null}
             <Rows>
-              <NavRow icon="tram.fill" iconColor={C.red} title="登录 12306" sub="同步本人火车行程" destination={<Login12306Page onDone={props.onChanged} />} />
+              <NavRow icon="person.2.fill" iconColor={C.blue} title="平台账号与授权" sub="登录 12306、携程、飞猪等，或授权行程日历" destination={<PlatformsPage onChanged={props.onChanged} />} />
               <NavRow icon="plus" iconColor={C.blue} title="添加 / 导入行程" sub="手动填写或导入 .pkpass 登机牌" destination={<AddTripPage onChanged={props.onChanged} />} />
             </Rows>
           </EmptyState>

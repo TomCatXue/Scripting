@@ -115,7 +115,13 @@ export function QrLogin12306Page(props: { onDone: () => void }) {
             setBusy(true)
             update("登录成功，正在读取行程…")
             try { HapticFeedback.notificationSuccess() } catch { }
-            await refreshRailOnly()
+            const synced = await refreshRailOnly()
+            if (synced.railState !== "ok" || synced.errors.length) {
+              setBusy(false)
+              update(`12306 已登录，但行程同步失败：${synced.errors[0] || "请返回后下拉重试"}`)
+              props.onDone()
+              return
+            }
             props.onDone()
             dismiss()
             return
@@ -144,6 +150,21 @@ export function QrLogin12306Page(props: { onDone: () => void }) {
     }
   }, [round])
 
+  async function retrySync() {
+    if (busy) return
+    setBusy(true)
+    setStatus("正在重试同步行程…")
+    const synced = await refreshRailOnly()
+    props.onDone()
+    if (synced.railState === "ok" && !synced.errors.length) {
+      try { HapticFeedback.notificationSuccess() } catch { }
+      dismiss()
+      return
+    }
+    setBusy(false)
+    setStatus(`同步仍失败：${synced.errors[0] || "请稍后下拉重试"}`)
+  }
+
   return (
     <Page
       title="扫码登录 12306"
@@ -168,6 +189,9 @@ export function QrLogin12306Page(props: { onDone: () => void }) {
               二维码由 12306 官方接口下发，约 2 秒检查一次状态；确认后自动完成登录。
             </Text>
           </VStack>
+          {status.includes("同步失败") ? (
+            <WideButton title="重试同步行程" icon="arrow.clockwise" action={() => { void retrySync() }} disabled={busy} />
+          ) : null}
           {challenge ? <WideButton title="换一张二维码" icon="arrow.clockwise" action={() => setRound(value => value + 1)} /> : null}
           <NavigationLink destination={<WebLogin12306Page onDone={props.onDone} />} buttonStyle="plain">
             <Text font={FONT.text} fontWeight="semibold" foregroundStyle={C.blue}>改用官方网页登录</Text>
@@ -215,7 +239,13 @@ export function WebLogin12306Page(props: { onDone: () => void }) {
       if (!usable.length) throw new Error("还没有读到 12306 登录 Cookie，请先在页面里完成登录")
       await loginRailFromWebCookies(usable)
       setNote("登录成功，正在读取行程…")
-      await refreshRailOnly()
+      const synced = await refreshRailOnly()
+      if (synced.railState !== "ok" || synced.errors.length) {
+        setNote(`12306 已登录，但行程同步失败：${synced.errors[0] || "请点完成重试"}`)
+        setBusy(false)
+        props.onDone()
+        return
+      }
       try { HapticFeedback.notificationSuccess() } catch { }
       props.onDone()
       dismiss()

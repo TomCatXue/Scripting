@@ -25,6 +25,7 @@ import { C, FONT } from "../theme"
 import { ActionRow, Card, Divider, InfoRow, NavRow, Note, Page, Rows, Title, WideButton } from "./kit"
 import { AddTripPage } from "./AddTripPage"
 import { gateLabel, seatLabel, TripHeroCard } from "./tripCard"
+import { officialUrlForTrip } from "../platforms"
 
 export function TripDetailPage(props: { trip: Trip; onChanged: () => void }) {
   const { trip } = props
@@ -43,8 +44,7 @@ export function TripDetailPage(props: { trip: Trip; onChanged: () => void }) {
   }
 
   async function openOfficial() {
-    const url = trip.kind === "rail" ? "https://kyfw.12306.cn/otn/view/index.html" : "https://www.umetrip.com"
-    try { await Safari.openURL(url) } catch { }
+    try { await Safari.openURL(officialUrlForTrip(trip)) } catch { }
   }
 
   async function setCode() {

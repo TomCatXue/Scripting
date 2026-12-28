@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import fs from "node:fs"
 import {
   installGlobals,
   resetTestState,
@@ -19,6 +20,10 @@ const importer = await import("../importText.ts")
 const pkpass = await import("../pkpass.ts")
 const store = await import("../store.ts")
 const sync = await import("../sync.ts")
+const codes = await import("../codes.ts")
+const platformPage = await import("../platformPage.ts")
+const widgetStyles = await import("../widgetStyles.ts")
+const platforms = await import("../platforms.ts")
 
 function localIso(year: number, month: number, day: number, hour: number, minute: number): string {
   return new Date(year, month - 1, day, hour, minute, 0, 0).toISOString()
@@ -170,6 +175,53 @@ test("railway: maps 12306 order fields and timestamps", () => {
   assert.equal(new Date(trip.arriveAt!).getHours(), 13)
 })
 
+test("railway: maps electronic ticket number and fetches official itinerary notice", async () => {
+  resetTestState()
+  const depart = new Date()
+  depart.setDate(depart.getDate() + 2)
+  const date = `${depart.getFullYear()}-${String(depart.getMonth() + 1).padStart(2, "0")}-${String(depart.getDate()).padStart(2, "0")}`
+  const queryTypes: string[] = []
+  railway.saveRailCookies([{ name: "RAIL_DEVICEID", value: "abc", domain: ".12306.cn" }])
+  setMockFetch(async (url, init) => {
+    const body = String(init?.body ?? "")
+    if (url.endsWith("/otn/login/conf")) return { status: 200, body: { data: { is_login: "Y" } } }
+    if (url.endsWith("/otn/queryOrder/queryMyOrder")) {
+      const match = body.match(/queryType=(\d+)/)
+      if (match) queryTypes.push(match[1])
+      return {
+        status: 200,
+        body: {
+          data: {
+            OrderDTODataList: [{
+              sequence_no: "QR-ORDER",
+              train_code_page: "G101",
+              from_station_name_page: "北京南",
+              to_station_name_page: "上海虹桥",
+              start_train_date_page: date,
+              start_time_page: "09:00",
+              arrive_time_page: "13:28",
+              tickets: [{ passengerDTO: { passenger_name: "张三" }, seat_name: "12A", ext_ticket_no: "E-TICKET-1" }],
+            }],
+          },
+        },
+      }
+    }
+    if (url.endsWith("/otn/psr/getItineraryNotice")) {
+      return { status: 200, body: { data: { itinerary_notice: { qrcode: "QUJDRA==" } } } }
+    }
+    return { status: 404, body: { error: url } }
+  })
+  const result = await sync.refreshRailOnly(Date.now())
+  assert.equal(result.railState, "ok")
+  assert.equal(result.trips[0].extTicketNo, "E-TICKET-1")
+  assert.ok(queryTypes.includes("1"))
+  assert.ok(queryTypes.includes("2"))
+  const code = codes.getCodeForTrip(result.trips[0])
+  assert.equal(code?.source, "12306")
+  assert.equal(code?.imageBase64, "QUJDRA==")
+  assert.equal(store.loadSnapshot()?.trips[0].hasCode, true)
+})
+
 test("calendar: parses flight, train and source attribution", () => {
   const flight = calendar.parseCalendarEvent({
     identifier: "evt-flight",
@@ -270,6 +322,51 @@ test("pkpass: parses real barcode and fields; manual code stays in Keychain", as
   assert.equal(pdf417.code.format, "pdf417")
 })
 
+test("platform page parser: extracts only complete flight/train records", () => {
+  const text = "订单列表\n2026-12-30 08:30 北京首都T2 → 上海虹桥T2 MU5101 登机口 C12 座位 32A\n¥1200"
+  const trips = platformPage.parsePlatformPageText(text, "ctrip", Date.parse("2026-12-28T00:00:00Z"))
+  assert.equal(trips.length, 1)
+  assert.equal(trips[0].code, "MU5101")
+  assert.equal(trips[0].source, "ctrip")
+  assert.equal(trips[0].gate, "C12")
+  assert.equal(trips[0].seat, "32A")
+  assert.deepEqual(platformPage.parsePlatformPageText("订单列表\nMU5101", "ctrip"), [])
+})
+
+test("widget styles: per-size defaults and sample snapshot", () => {
+  assert.equal(widgetStyles.defaultStyleFor("systemSmall", { widgetStyle: "auto", widgetDefaults: { systemSmall: "boarding" } }), "boarding")
+  assert.equal(widgetStyles.defaultStyleFor("systemMedium", { widgetStyle: "rail", widgetDefaults: {} }), "rail")
+  assert.equal(widgetStyles.defaultStyleFor("accessoryRectangular", { widgetStyle: "boarding", widgetDefaults: {} }), "auto")
+  assert.equal(widgetStyles.styleSlot("systemExtraLargePortrait"), "systemLarge")
+  assert.equal(widgetStyles.stylesForFamily("accessoryCircular").length, 1)
+  const snapshot = widgetStyles.sampleSnapshot(Date.parse("2026-12-28T00:00:00Z"))
+  assert.equal(snapshot.version, 1)
+  assert.ok(snapshot.trips.some(trip => trip.kind === "flight"))
+  assert.ok(snapshot.trips.some(trip => trip.kind === "rail"))
+  assert.ok(snapshot.trips[0].hasCode)
+})
+
+test("platforms: official icons exist and session/calendar states are recognized", () => {
+  resetTestState()
+  assert.ok(platforms.PLATFORMS.length >= 9)
+  for (const platform of platforms.PLATFORMS) {
+    if (platform.icon === "wallet") continue
+    const iconUrl = new URL(`../assets/platforms/${platform.icon}`, import.meta.url)
+    assert.equal(fs.existsSync(iconUrl), true, `missing icon for ${platform.id}`)
+  }
+  assert.equal(platforms.sourceToPlatformId("pkpass"), "wallet")
+  assert.equal(platforms.sourceToPlatformId("manual"), null)
+  assert.equal(platforms.platformStatus("12306").connected, false)
+  railway.saveRailCookies([{ name: "RAIL_DEVICEID", value: "abc", domain: ".12306.cn" }])
+  assert.equal(platforms.platformStatus("12306").connected, true)
+  assert.equal(platforms.platformStatus("ctrip").connected, false)
+  assert.equal(platforms.savePlatformSession("ctrip", [{ name: "cticket", value: "1", domain: ".ctrip.com" }]), true)
+  assert.equal(platforms.platformStatus("ctrip").connected, true)
+  assert.equal(platforms.platformStatus("umetrip").connected, false)
+  store.patchSettings({ calendarIds: ["cal-1"], calendarTitles: ["航旅纵横"] })
+  assert.equal(platforms.platformStatus("umetrip").connected, true)
+})
+
 test("calendar: sync reads only selected calendars and parses events", async () => {
   resetTestState()
   setMockCalendars([{ identifier: "cal-1", title: "飞常准" }, { identifier: "cal-2", title: "无关日历" }])
@@ -340,7 +437,7 @@ test("sync: calendar + 12306 merge, and failed refresh keeps stale snapshot time
   setMockFetch(async () => ({ status: 503, body: { error: "down" } }))
   setMockCalendars([])
   const third = await sync.refreshAll({ force: true, now: now + 120_000 })
-  assert.equal(third.railState, "expired")
+  assert.equal(third.railState, "error")
   assert.equal(third.calendarState, "error")
   assert.equal(store.loadSnapshot()!.updatedAt, savedAt, "失败时不能把旧快照伪装成新数据")
 })

@@ -26,7 +26,7 @@
 | <img src="https://usemagpie.ai/favicon.ico" height="20" /> | **[DailyAIBill](./DailyAIBill)** | 每日 AI 账单：把 magpie 记录的 AI 用量打印成小票。总费用、请求/错误、Token 与缓存命中、连续使用天数，AGENT → 模型两级费用明细与堆叠占比。可配预算进度与汇率 | `Small / Medium / Large` · 小票质感 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/DailyAIBill)** / **[说明](./DailyAIBill/README.md)** |
 |  | **[CTExcel](./CTExcel)** | CTExcel（中国电信欧洲）套餐余量小组件：仪表盘 / 健身圆环 / 极简无框三种风格、液态玻璃与深浅色自适应、手机号中间三位脱敏开关、验证码自动识别登录与后台续期 | `Small / Medium / Large` · 锁屏组件 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/CTExcel)** / **[说明](./CTExcel/README.md)** |
 | 📦 | **[ParcelPal](./ParcelPal)** | 包裹助手：自动同步淘宝 / 菜鸟 / 京东 / 拼多多 / 丰巢 / 唯品会 / 得物快递与取件码，支持驿站匹配、位置提醒、实时活动、小组件刷新与快捷指令识别 | `Small / Medium / Large` · 锁屏与实时活动 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/ParcelPal)** / **[说明](./ParcelPal/README.md)** |
-| ✈️ | **[高铁机票](./高铁机票)** | 把 12306 火车票、航班行程、电子登机牌和乘车码放在一起：12306 官方扫码/网页登录、航旅纵横等平台系统日历桥接、Apple 钱包 `.pkpass` 登机牌与真实码值、四种小组件样式 | `Small / Medium / Large` · 锁屏 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/高铁机票)** / **[说明](./高铁机票/README.md)** |
+| ✈️ | **[高铁机票](./高铁机票)** | 12306 官方登录与电子客票二维码、携程/飞猪/去哪儿/同程官方网页登录、航旅纵横等平台日历桥接、Apple 钱包 `.pkpass` 登机牌；各平台官方图标、四种小组件样式与小/中/大/锁屏实时预览 | `Small / Medium / Large` · 锁屏 · 样式预览 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/高铁机票)** / **[说明](./高铁机票/README.md)** |
 
 ## 目录结构
 
@@ -112,12 +112,16 @@ Scripting/
     ├── widget.tsx     # 小组件入口（系统行程卡 / 登机牌 / 铁路车票 / 日程）
     ├── app_intents.tsx# 小组件刷新与切换行程
     ├── railway12306.ts# 12306 Cookie、扫码/网页登录与只读订单
+    ├── platforms.ts   # 平台清单、官方图标与会话状态
+    ├── platformPage.ts# 官方行程页文本解析
     ├── calendar.ts    # 航旅纵横等平台系统日历桥接与字段解析
     ├── pkpass.ts      # Apple 钱包登机牌与条码解析
     ├── importText.ts  # 粘贴行程文本识别
     ├── store.ts       # 本地存储、同步状态与共享快照
     ├── sync.ts        # 12306 + 日历合并同步
+    ├── widgetStyles.ts# 小组件样式、示例快照与每尺寸默认
     ├── ui/            # 页面、卡片与小组件视图
+    ├── assets/platforms/ # 各平台官方 App 图标
     ├── tests/         # 原生回归测试
     └── README.md      # 功能、边界与验证说明
 ```

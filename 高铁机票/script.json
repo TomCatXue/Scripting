@@ -3,7 +3,7 @@
   "entry": "index.tsx",
   "icon": "airplane.circle.fill",
   "color": "rgba(15, 118, 255, 1)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "12306 rail tickets, flights, boarding passes and travel widgets in one place.",
   "author": {
     "name": "TomCatXue",
@@ -17,8 +17,8 @@
     "en": "Rail & Flights"
   },
   "localizedDescriptions": {
-    "zh": "把 12306 火车票、航班行程、电子登机牌和乘车码放在一起：支持 12306 官方扫码/网页登录、航旅纵横等平台通过系统日历桥接、Apple 钱包 .pkpass 登机牌导入，并提供系统行程卡、登机牌、铁路车票和日程列表四种桌面与锁屏小组件。",
-    "en": "Rail tickets, flights, boarding passes and travel widgets in one place, with 12306 login, calendar bridge and Apple Wallet pass import."
+    "zh": "12306 官方登录与电子客票二维码、携程/飞猪/去哪儿/同程官方网页登录、航旅纵横等平台系统日历桥接、Apple 钱包 .pkpass 登机牌；配套各平台官方图标、四种桌面/锁屏小组件和小/中/大/锁屏实时预览。",
+    "en": "12306 login with e-ticket QR, official web login for Ctrip/Fliggy/Qunar/Tongcheng, calendar bridge for Umetrip and more, Apple Wallet pass import, platform icons, and live widget previews."
   },
   "permissions": null,
   "intentInputTypes": [],

@@ -21,11 +21,14 @@ import {
   type TripKind,
 } from "../model"
 import { C, FONT } from "../theme"
-import { Card, EmptyState, NavRow, Note, Page, Rows, Tag, Title } from "./kit"
+import { Card, EmptyState, NavRow, Note, Page, Rows, Title } from "./kit"
 import { TripHeroCard, TripRowContent } from "./tripCard"
 import { TripDetailPage } from "./TripDetailPage"
 import { AddTripPage } from "./AddTripPage"
-import { Login12306Page } from "./Login12306"
+import { PlatformsPage } from "./PlatformsPage"
+import { PlatformIcon } from "./platformIcon"
+import { connectedPlatforms } from "../platforms"
+import { loadSyncState } from "../store"
 
 type Filter = "all" | TripKind
 
@@ -50,8 +53,11 @@ export function HomeTab(props: {
   const now = Date.now()
   const active = upcomingTrips(props.trips, now)
   const shown = active.filter(trip => filter === "all" || trip.kind === filter)
-  const past = props.trips.filter(trip => !isActiveTrip(trip, now)).slice(0, 4)
+  const past = props.trips.filter(trip => !isActiveTrip(trip, now)).filter(trip => filter === "all" || trip.kind === filter)
   const next = active[0]
+  const connected = connectedPlatforms(props.trips)
+  const sync = loadSyncState()
+  const syncError = sync.last12306Error || sync.lastCalendarError
 
   const filters: Array<[Filter, string]> = [["all", "全部"], ["flight", "航班"], ["rail", "火车"]]
   const summary = next
@@ -90,6 +96,12 @@ export function HomeTab(props: {
             <Text font={FONT.note} foregroundStyle={C.secondary}>正在更新行程…</Text>
           </HStack>
         ) : null}
+        {syncError ? (
+          <HStack spacing={7} padding={{ horizontal: 4 }}>
+            <Image systemName="exclamationmark.triangle.fill" font={13} foregroundStyle={C.orange} />
+            <Text font={FONT.note} foregroundStyle={C.orange} lineLimit={2}>{syncError}</Text>
+          </HStack>
+        ) : null}
 
         {next ? <TripHeroCard trip={next} now={now} /> : null}
 
@@ -119,15 +131,35 @@ export function HomeTab(props: {
           <Card inner={26}><VStack spacing={10} frame={{ maxWidth: "infinity" }}><ProgressView /><Text font={FONT.text} foregroundStyle={C.secondary}>正在同步行程…</Text></VStack></Card>
         ) : null}
 
-        {!props.loading && !shown.length ? (
-          <EmptyState icon="airplane.circle" title="还没有行程" text="12306 可直接扫码登录；航旅纵横、飞常准、携程、飞猪等可把行程写入系统日历后在这里读取。">
+        {!props.loading && !props.trips.length ? (
+          <EmptyState
+            icon={connected.length ? "checkmark.shield" : "airplane.circle"}
+            title={connected.length ? "账号已连接，等待读取行程" : "还没有行程"}
+            text={connected.length
+              ? `已连接 ${connected.length} 个平台。下拉更新，或进入对应平台同步官方行程页 / 日历。`
+              : "12306 可直接扫码登录；携程、飞猪、去哪儿、同程支持官方网页登录，航旅纵横等可把行程写入系统日历。"}
+          >
             <VStack spacing={8} frame={{ maxWidth: "infinity" }} padding={{ top: 8 }}>
+              {connected.length ? (
+                <HStack spacing={8} padding={{ bottom: 4 }}>
+                  {connected.map(item => <PlatformIcon key={item.id} id={item.id} size={38} />)}
+                </HStack>
+              ) : null}
               <Rows>
-                <NavRow icon="tram.fill" iconColor={C.red} title="登录 12306" sub="官方扫码或网页登录，只读本人行程" destination={<Login12306Page onDone={props.onChanged} />} />
+                <NavRow icon="person.2.fill" iconColor={C.blue} title="平台账号与授权" sub="登录 12306、携程、飞猪等，或授权行程日历" destination={<PlatformsPage onChanged={props.onChanged} />} />
                 <NavRow icon="plus" iconColor={C.blue} title="添加 / 导入行程" sub="手动填写、粘贴行程文本或导入 .pkpass 登机牌" destination={<AddTripPage onChanged={props.onChanged} />} />
               </Rows>
             </VStack>
           </EmptyState>
+        ) : null}
+
+        {props.trips.length && !shown.length ? (
+          <Card inner={16}>
+            <HStack spacing={10}>
+              <Image systemName="clock" font={18} foregroundStyle={C.secondary} />
+              <Text font={FONT.text} foregroundStyle={C.secondary}>{`当前没有即将出发的${filter === "flight" ? "航班" : filter === "rail" ? "火车" : "行程"}，历史行程如下。`}</Text>
+            </HStack>
+          </Card>
         ) : null}
 
         {shown.length > 1 ? (
@@ -148,7 +180,7 @@ export function HomeTab(props: {
 
         {past.length ? (
           <VStack alignment="leading" spacing={8}>
-            <Title text="最近行程" more={`${past.length} 个`} />
+            <Title text="历史行程" more={`${past.length} 个`} />
             <Card inner={0}>
               {past.map((trip, index) => (
                 <VStack key={trip.id} spacing={0}>

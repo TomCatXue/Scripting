@@ -3,6 +3,7 @@ import { WidgetView } from "./ui/widgetViews"
 import { consumeWidgetForceRefresh, getWidgetIndex, loadSettings, loadSnapshot } from "./store"
 import { hasRailCookies } from "./railway12306"
 import { refreshWidget12306 } from "./sync"
+import { defaultStyleFor } from "./widgetStyles"
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   let timer: any = null
@@ -34,7 +35,7 @@ async function run() {
         family={family}
         parameter={parameter}
         selectedIndex={getWidgetIndex()}
-        fallbackStyle={settings.widgetStyle}
+        fallbackStyle={defaultStyleFor(family, settings)}
       />
     </VStack>
   )

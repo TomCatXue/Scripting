@@ -10,9 +10,11 @@ import {
 import { cleanupExpiredCodes, hasTripCode, removeTripCode, tripCodeKey } from "./codes"
 
 export type WidgetStyle = "auto" | "boarding" | "rail" | "agenda"
+export type WidgetDefaults = Partial<Record<"systemSmall" | "systemMedium" | "systemLarge" | "accessory", WidgetStyle>>
 
 export interface TripSettings {
   widgetStyle: WidgetStyle
+  widgetDefaults: WidgetDefaults
   widgetAutoRefresh: boolean
   refreshIntervalMin: number
   maskPassenger: boolean
@@ -44,6 +46,7 @@ export const WIDGET_FORCE_KEY = "trippal.widget.force"
 
 export const DEFAULT_SETTINGS: TripSettings = {
   widgetStyle: "auto",
+  widgetDefaults: {},
   widgetAutoRefresh: true,
   refreshIntervalMin: 15,
   maskPassenger: true,
@@ -68,6 +71,7 @@ export function loadSettings(): TripSettings {
   return {
     ...merged,
     widgetStyle: resolveWidgetStyle(merged.widgetStyle, DEFAULT_SETTINGS.widgetStyle),
+    widgetDefaults: normalizeWidgetDefaults(merged.widgetDefaults, resolveWidgetStyle(merged.widgetStyle, DEFAULT_SETTINGS.widgetStyle)),
     widgetAutoRefresh: merged.widgetAutoRefresh !== false,
     refreshIntervalMin: Math.max(5, Number(merged.refreshIntervalMin) || DEFAULT_SETTINGS.refreshIntervalMin),
     maskPassenger: merged.maskPassenger !== false,
@@ -77,15 +81,28 @@ export function loadSettings(): TripSettings {
 }
 
 export function saveSettings(next: TripSettings): void {
+  const style = resolveWidgetStyle(next.widgetStyle, DEFAULT_SETTINGS.widgetStyle)
   const normalized: TripSettings = {
     ...next,
-    widgetStyle: resolveWidgetStyle(next.widgetStyle, DEFAULT_SETTINGS.widgetStyle),
+    widgetStyle: style,
+    widgetDefaults: normalizeWidgetDefaults(next.widgetDefaults, style),
     refreshIntervalMin: Math.max(5, Number(next.refreshIntervalMin) || DEFAULT_SETTINGS.refreshIntervalMin),
     calendarIds: Array.isArray(next.calendarIds) ? next.calendarIds.map(String) : [],
     calendarTitles: Array.isArray(next.calendarTitles) ? next.calendarTitles.map(String) : [],
   }
   Storage.set(SETTINGS_KEY, normalized, { shared: true })
   try { Storage.set(SETTINGS_KEY, normalized) } catch { }
+}
+
+function normalizeWidgetDefaults(raw: unknown, fallback: WidgetStyle): WidgetDefaults {
+  const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {}
+  const out: WidgetDefaults = {}
+  for (const slot of ["systemSmall", "systemMedium", "systemLarge", "accessory"] as const) {
+    if (input[slot] !== undefined && input[slot] !== null && String(input[slot]).trim() !== "") {
+      out[slot] = resolveWidgetStyle(input[slot], fallback)
+    }
+  }
+  return out
 }
 
 export function patchSettings(patch: Partial<TripSettings>): TripSettings {

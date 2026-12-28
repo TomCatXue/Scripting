@@ -14,6 +14,8 @@ import {
 } from "../model"
 import { C, FONT, GAP } from "../theme"
 import { Card, Divider, Tag } from "./kit"
+import { PlatformIcon } from "./platformIcon"
+import { platformIconForSource } from "../platforms"
 
 export function seatLabel(trip: Trip): string {
   const cabin = trip.cabin || ""
@@ -53,13 +55,18 @@ export function TripHeroCard(props: { trip: Trip; now?: number }) {
   const color = kindColor(trip)
   const meta = KIND_META[trip.kind]
   const source = SOURCE_META[trip.source]?.name ?? trip.source
+  const platformId = platformIconForSource(trip.source)
   return (
     <Card inner={0}>
       <VStack spacing={0}>
         <HStack spacing={10} padding={{ horizontal: 16, top: 14, bottom: 10 }}>
-          <VStack frame={{ width: 34, height: 34 }} background={{ style: color, shape: { type: "rect", cornerRadius: 11, style: "continuous" } }}>
-            <Image systemName={meta.icon} font={17} fontWeight="semibold" foregroundStyle="white" />
-          </VStack>
+          {platformId ? (
+            <PlatformIcon id={platformId} size={34} />
+          ) : (
+            <VStack frame={{ width: 34, height: 34 }} background={{ style: color, shape: { type: "rect", cornerRadius: 11, style: "continuous" } }}>
+              <Image systemName={meta.icon} font={17} fontWeight="semibold" foregroundStyle="white" />
+            </VStack>
+          )}
           <VStack alignment="leading" spacing={1}>
             <Text font={FONT.text} fontWeight="bold">{trip.code || meta.name}</Text>
             <Text font={FONT.note} foregroundStyle={C.secondary}>{`${source} · ${dayLabel(trip.departAt, now)}`}</Text>
@@ -112,11 +119,16 @@ export function TripRowContent(props: { trip: Trip; now?: number; showDate?: boo
   const now = props.now ?? Date.now()
   const status = tripStatusOf(trip, now)
   const color = kindColor(trip)
+  const platformId = platformIconForSource(trip.source)
   return (
     <HStack spacing={12} padding={{ horizontal: 14, vertical: 12 }} frame={{ maxWidth: "infinity", minHeight: 72 }} contentShape="rect">
-      <VStack frame={{ width: 40, height: 40 }} background={{ style: color, shape: { type: "rect", cornerRadius: 13, style: "continuous" } }}>
-        <Image systemName={KIND_META[trip.kind].icon} font={19} fontWeight="semibold" foregroundStyle="white" />
-      </VStack>
+      {platformId ? (
+        <PlatformIcon id={platformId} size={40} />
+      ) : (
+        <VStack frame={{ width: 40, height: 40 }} background={{ style: color, shape: { type: "rect", cornerRadius: 13, style: "continuous" } }}>
+          <Image systemName={KIND_META[trip.kind].icon} font={19} fontWeight="semibold" foregroundStyle="white" />
+        </VStack>
+      )}
       <VStack alignment="leading" spacing={3} frame={{ maxWidth: "infinity", alignment: "leading" }}>
         <HStack spacing={6}>
           <Text font={FONT.text} fontWeight="semibold" lineLimit={1}>{trip.code || KIND_META[trip.kind].name}</Text>
@@ -139,10 +151,12 @@ export function TripTicketStub(props: { trip: Trip; now?: number }) {
   const now = props.now ?? Date.now()
   const status = tripStatusOf(trip, now)
   const color = kindColor(trip)
+  const platformId = platformIconForSource(trip.source)
   return (
     <Card inner={0}>
       <VStack spacing={0}>
         <HStack spacing={12} padding={{ horizontal: 16, top: 15, bottom: 12 }}>
+          {platformId ? <PlatformIcon id={platformId} size={36} /> : null}
           <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", alignment: "leading" }}>
             <Text font={FONT.note} foregroundStyle={C.secondary}>{trip.kind === "flight" ? "BOARDING PASS" : "TRAIN TICKET"}</Text>
             <Text font={24} fontWeight="bold" fontDesign="rounded" lineLimit={1}>{trip.code || KIND_META[trip.kind].name}</Text>

@@ -8,6 +8,8 @@ export type TripSource =
   | "fliggy"
   | "qunar"
   | "ly"
+  | "zhixing"
+  | "gaotie"
   | "calendar"
   | "pkpass"
   | "manual"
@@ -22,6 +24,7 @@ export interface TripTicket {
   cabin?: string
   status?: string
   price?: string
+  extTicketNo?: string
 }
 
 export interface Trip {
@@ -49,6 +52,8 @@ export interface Trip {
   orderNo?: string
   bookingRef?: string
   price?: string
+  /** 12306 电子票号，仅用于官方行程信息提示二维码，不进入小组件快照 */
+  extTicketNo?: string
   statusText?: string
   notes?: string
   eventId?: string
@@ -98,6 +103,8 @@ export const SOURCE_META: Record<TripSource, SourceMeta> = {
   fliggy: { name: "飞猪", color: "#FF6A00", icon: "airplane" },
   qunar: { name: "去哪儿", color: "#00A6A7", icon: "airplane" },
   ly: { name: "同程", color: "#FF7A00", icon: "airplane" },
+  zhixing: { name: "智行火车票", color: "#287DFA", icon: "tram.fill" },
+  gaotie: { name: "高铁管家", color: "#E5484D", icon: "tram.fill" },
   calendar: { name: "日历", color: "#5E5CE6", icon: "calendar" },
   pkpass: { name: "钱包登机牌", color: "#111111", icon: "wallet.pass.fill" },
   manual: { name: "手动", color: "#6C6C70", icon: "square.and.pencil" },
@@ -118,6 +125,8 @@ export const SOURCE_PRIORITY: Record<TripSource, number> = {
   fliggy: 75,
   qunar: 70,
   ly: 70,
+  zhixing: 68,
+  gaotie: 68,
   calendar: 55,
   import: 45,
   manual: 40,
@@ -384,6 +393,8 @@ export function sourceFromText(text: string, calendarTitle = ""): TripSource {
   if (/飞猪|fliggy|alitrip/.test(value)) return "fliggy"
   if (/去哪儿|qunar/.test(value)) return "qunar"
   if (/同程|ly\.com/.test(value)) return "ly"
+  if (/智行|zhixing/.test(value)) return "zhixing"
+  if (/高铁管家|gaotie/.test(value)) return "gaotie"
   return calendarTitle ? "calendar" : "import"
 }
 

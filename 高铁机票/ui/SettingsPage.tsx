@@ -2,7 +2,8 @@ import { useState } from "scripting"
 import { clearTripCodes } from "../codes"
 import { loadSettings, patchSettings, syncSnapshot, type TripSettings, type WidgetStyle } from "../store"
 import { C } from "../theme"
-import { ActionRow, Note, Page, PickerRow, Rows, Title, ToggleRow } from "./kit"
+import { ActionRow, NavRow, Note, Page, PickerRow, Rows, Title, ToggleRow } from "./kit"
+import { WidgetsPage } from "./WidgetsPage"
 
 export function SettingsPage(props: { onChanged: () => void }) {
   const [settings, setSettings] = useState<TripSettings>(() => loadSettings())
@@ -38,10 +39,18 @@ export function SettingsPage(props: { onChanged: () => void }) {
     <Page title="设置">
       <Title text="小组件" />
       <Rows>
+        <NavRow
+          icon="rectangle.3.group"
+          iconColor={C.blue}
+          title="小组件样式与预览"
+          sub="小号 / 中号 / 大号 / 锁屏，四种样式实时预览"
+          value="查看"
+          destination={<WidgetsPage onChanged={props.onChanged} />}
+        />
         <PickerRow
           icon="rectangle.3.group"
           iconColor={C.blue}
-          title="默认样式"
+          title="全局兜底样式"
           sub="也可在桌面长按小组件，在 Parameter 填 登机牌 / 火车票 / 日程"
           value={settings.widgetStyle}
           options={styleOptions}
