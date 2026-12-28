@@ -112,7 +112,7 @@ function WidgetView({ list, stale }: { list: any[]; stale?: boolean }) {
             </HStack>
           </Link>
           {i === 0 ? (
-            // 时钟仅作展示 + 版本标记（v12 = 最新代码）
+            // 时钟仅作展示 + 版本标记（v14 = 最新代码）
             <HStack spacing={2}>
               <Image
                 systemName='clock.arrow.circlepath'
