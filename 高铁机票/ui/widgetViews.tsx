@@ -4,7 +4,6 @@ import {
   SOURCE_META,
   countdownLabel,
   dayLabel,
-  routeText,
   statusLabel,
   timeOf,
   type WidgetTrip,
@@ -47,8 +46,20 @@ function statusColor(trip: WidgetTrip): string {
   return "#0A84FF"
 }
 
-function largeMapWidth(): number {
-  return Math.max(260, Math.floor((Widget.displaySize?.width ?? 338) - 30))
+function largeMapWidth(displayWidth?: number): number {
+  return Math.max(260, Math.floor(displayWidth ?? Widget.displaySize?.width ?? 338))
+}
+
+function largeMapHeight(displayHeight: number | undefined, solo: boolean): number {
+  const height = Math.max(300, Number(displayHeight ?? Widget.displaySize?.height ?? 354))
+  return Math.round(Math.max(146, Math.min(210, height - (solo ? 166 : 186))))
+}
+
+const LARGE_MAP_OVERLAP = 24
+const TOP_PANEL = {
+  type: "rect" as const,
+  cornerRadii: { topLeading: 24, topTrailing: 24, bottomLeading: 0, bottomTrailing: 0 },
+  style: "continuous" as const,
 }
 
 function effectiveStyle(style: WidgetStyle, trip: WidgetTrip): "auto" | "boarding" | "rail" | "agenda" {
@@ -68,15 +79,169 @@ function EmptyWidget(props: { compact?: boolean }) {
   )
 }
 
-function ActionButtons(props: { compact?: boolean }) {
+function ActionButtons(props: { compact?: boolean; color?: string }) {
+  const color = props.color ?? "secondaryLabel"
   return (
     <HStack spacing={6}>
-      <Button intent={RefreshTripsIntent(undefined)} accessibilityLabel="刷新行程">
-        <Image systemName="arrow.clockwise" font={props.compact ? 11 : 13} fontWeight="semibold" foregroundStyle="secondaryLabel" />
+      <Button intent={RefreshTripsIntent(undefined)} accessibilityLabel="刷新行程" buttonStyle="plain">
+        <Image systemName="arrow.clockwise" font={props.compact ? 11 : 13} fontWeight="semibold" foregroundStyle={color} />
       </Button>
-      <Button intent={NextTripIntent(undefined)} accessibilityLabel="下一条行程">
-        <Image systemName="arrow.right.circle" font={props.compact ? 11 : 13} fontWeight="semibold" foregroundStyle="secondaryLabel" />
+      <Button intent={NextTripIntent(undefined)} accessibilityLabel="下一条行程" buttonStyle="plain">
+        <Image systemName="arrow.right.circle" font={props.compact ? 11 : 13} fontWeight="semibold" foregroundStyle={color} />
       </Button>
+    </HStack>
+  )
+}
+
+function LargeSurface(props: {
+  trip: WidgetTrip
+  theme: "auto" | "boarding" | "rail" | "agenda"
+  width: number
+  mapHeight: number
+  background: string
+  shadow: string
+  children?: any
+}) {
+  const width = props.width
+  return (
+    <VStack
+      alignment="leading"
+      spacing={0}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
+      background={props.background}
+      widgetBackground={props.background}
+    >
+      <RouteMap
+        trip={props.trip}
+        width={width}
+        height={props.mapHeight}
+        visibleHeight={props.mapHeight - LARGE_MAP_OVERLAP}
+        theme={props.theme}
+      />
+      <VStack spacing={0} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} padding={{ top: -LARGE_MAP_OVERLAP }}>
+        <VStack
+          alignment="leading"
+          spacing={0}
+          frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
+          padding={{ horizontal: 16, top: 12, bottom: 9 }}
+          background={{ style: props.background as any, shape: TOP_PANEL }}
+          shadow={{ color: props.shadow, radius: 8, y: -2 }}
+        >
+          {props.children}
+        </VStack>
+      </VStack>
+    </VStack>
+  )
+}
+
+function LargeRoute(props: {
+  trip: WidgetTrip
+  accent: string
+  titleColor: string
+  subColor: string
+  codeSize?: number
+}) {
+  const { trip } = props
+  return (
+    <HStack spacing={8} alignment="center" frame={{ maxWidth: "infinity" }}>
+      <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+        <Text font={props.codeSize ?? 29} fontWeight="bold" fontDesign="rounded" foregroundStyle={props.titleColor} lineLimit={1} minScaleFactor={0.55}>
+          {shortPlace(trip.from, trip.fromCode)}
+        </Text>
+        <Text font={10} foregroundStyle={props.subColor} lineLimit={1} minScaleFactor={0.62}>
+          {trip.from}
+        </Text>
+      </VStack>
+      <VStack spacing={1}>
+        <Text font={15} fontWeight="bold" foregroundStyle={props.accent} lineLimit={1}>
+          {timeOf(trip.departAt)}
+        </Text>
+        <Image
+          systemName={trip.kind === "flight" ? "airplane" : "arrow.right"}
+          font={13}
+          foregroundStyle={props.accent}
+        />
+        <Text font={10} foregroundStyle={props.subColor} lineLimit={1}>
+          {trip.arriveAt ? timeOf(trip.arriveAt) : "--:--"}
+        </Text>
+      </VStack>
+      <VStack alignment="trailing" spacing={1} frame={{ maxWidth: "infinity", alignment: "trailing" }}>
+        <Text font={props.codeSize ?? 29} fontWeight="bold" fontDesign="rounded" foregroundStyle={props.titleColor} lineLimit={1} minScaleFactor={0.55}>
+          {shortPlace(trip.to, trip.toCode)}
+        </Text>
+        <Text font={10} foregroundStyle={props.subColor} lineLimit={1} minScaleFactor={0.62}>
+          {trip.to}
+        </Text>
+      </VStack>
+    </HStack>
+  )
+}
+
+function LargeMetric(props: { label: string; value: string; labelColor: string; valueColor: string; valueSize?: number }) {
+  return (
+    <VStack alignment="center" spacing={1} frame={{ maxWidth: "infinity" }}>
+      <Text font={9} foregroundStyle={props.labelColor} lineLimit={1}>{props.label}</Text>
+      <Text font={props.valueSize ?? 15} fontWeight="bold" foregroundStyle={props.valueColor} lineLimit={1} minScaleFactor={0.58}>
+        {props.value}
+      </Text>
+    </VStack>
+  )
+}
+
+function MetricRule(props: { color: string }) {
+  return <Rectangle fill={props.color} frame={{ width: 1, height: 25 }} />
+}
+
+function LargeFooter(props: {
+  trip: WidgetTrip
+  chip: string
+  text: string
+  sub: string
+  accent: string
+}) {
+  const { trip } = props
+  return (
+    <HStack
+      spacing={6}
+      frame={{ maxWidth: "infinity" }}
+      padding={{ horizontal: 9, vertical: 6 }}
+      background={{ style: props.chip as any, shape: { type: "rect", cornerRadius: 11, style: "continuous" } }}
+    >
+      <PlatformIcon id={trip.source} size={15} />
+      <Text font={10} fontWeight="semibold" foregroundStyle={props.text} lineLimit={1} minScaleFactor={0.72}>
+        {SOURCE_META[trip.source]?.name ?? "行程"}
+      </Text>
+      <Text font={9} foregroundStyle={props.sub} lineLimit={1}>
+        {trip.cabin || (trip.kind === "rail" ? "铁路" : "航班")}
+      </Text>
+      <Spacer minLength={2} />
+      <Image systemName={trip.hasCode ? "checkmark.seal.fill" : "qrcode"} font={10} foregroundStyle={props.accent} />
+      <Text font={10} fontWeight="semibold" foregroundStyle={props.accent} lineLimit={1}>
+        {trip.hasCode ? "码已保存" : "打开 App 出示"}
+      </Text>
+    </HStack>
+  )
+}
+
+function NextTripRow(props: {
+  trip: WidgetTrip
+  now: number
+  text: string
+  sub: string
+  accent: string
+}) {
+  const { trip } = props
+  return (
+    <HStack spacing={7} frame={{ maxWidth: "infinity" }}>
+      <PlatformIcon id={trip.source} size={18} />
+      <Text font={12} fontWeight="semibold" foregroundStyle={props.text} lineLimit={1}>{trip.code}</Text>
+      <Text font={11} foregroundStyle={props.sub} lineLimit={1} minScaleFactor={0.7}>
+        {shortPlace(trip.from, trip.fromCode)} → {shortPlace(trip.to, trip.toCode)}
+      </Text>
+      <Spacer minLength={3} />
+      <Text font={10} foregroundStyle={props.accent} lineLimit={1}>
+        {dayLabel(trip.departAt, props.now)} {timeOf(trip.departAt)}
+      </Text>
     </HStack>
   )
 }
@@ -153,64 +318,61 @@ function AutoMedium(props: { trip: WidgetTrip; next?: WidgetTrip; now: number })
   )
 }
 
-function AutoLarge(props: { trip: WidgetTrip; trips: WidgetTrip[]; now: number }) {
+function AutoLarge(props: { trip: WidgetTrip; trips: WidgetTrip[]; now: number; width: number; height?: number }) {
   const { trip, now } = props
   const color = trip.kind === "rail" ? "#E5484D" : "#0A84FF"
-  const mapHeight = props.trips.length > 1 ? 104 : 132
+  const extras = props.trips.slice(1, 3)
+  const mapHeight = largeMapHeight(props.height, !extras.length)
   return (
-    <VStack alignment="leading" spacing={8} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="systemBackground" widgetBackground="systemBackground">
-      <RouteMap trip={trip} width={largeMapWidth()} height={mapHeight} theme="auto" />
-      <HStack spacing={8}>
-        <Text font={14} fontWeight="bold">下一程</Text>
+    <LargeSurface trip={trip} theme="auto" width={props.width} mapHeight={mapHeight} background="systemBackground" shadow="rgba(0,0,0,0.13)">
+      <HStack spacing={7} frame={{ maxWidth: "infinity" }}>
+        <PlatformIcon id={trip.source} size={19} />
+        <VStack alignment="leading" spacing={0}>
+          <HStack spacing={4}>
+            <Text font={13} fontWeight="bold" lineLimit={1}>{trip.code}</Text>
+            <Text font={10} foregroundStyle="secondaryLabel">{trip.kind === "rail" ? "火车" : "航班"}</Text>
+          </HStack>
+          <Text font={9} foregroundStyle="secondaryLabel" lineLimit={1}>
+            {dayLabel(trip.departAt, now)} · {countdownLabel(trip.departAt, now)}
+          </Text>
+        </VStack>
         <TagText text={statusLabel(trip.status)} color={statusColor(trip)} />
-        <Spacer />
+        <Spacer minLength={3} />
         <ActionButtons compact />
       </HStack>
-      <VStack alignment="leading" spacing={3}>
-        <HStack spacing={5}>
-          <PlatformIcon id={trip.source} size={20} />
-          <Text font={13} fontWeight="semibold" foregroundStyle={color}>{trip.code} · {trip.kind === "rail" ? "火车" : "航班"}</Text>
-        </HStack>
-        <HStack spacing={8}>
-          <Text font={30} fontWeight="bold" fontDesign="rounded" lineLimit={1} minScaleFactor={0.55}>{shortPlace(trip.from, trip.fromCode)}</Text>
-          <Image systemName={trip.kind === "flight" ? "airplane" : "arrow.right"} font={17} foregroundStyle={color} />
-          <Text font={30} fontWeight="bold" fontDesign="rounded" lineLimit={1} minScaleFactor={0.55}>{shortPlace(trip.to, trip.toCode)}</Text>
-        </HStack>
-        <Text font={12} foregroundStyle="secondaryLabel" lineLimit={1}>{routeText(trip)} · {dayLabel(trip.departAt, now)}</Text>
+      <VStack alignment="leading" spacing={0} frame={{ maxWidth: "infinity", alignment: "leading" }} padding={{ top: 5 }}>
+        <LargeRoute trip={trip} accent={color} titleColor="label" subColor="secondaryLabel" />
       </VStack>
-      <HStack spacing={8}>
-        <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
-          <Text font={10} foregroundStyle="secondaryLabel">出发</Text>
-          <Text font={18} fontWeight="bold">{timeOf(trip.departAt)}</Text>
-        </VStack>
-        <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
-          <Text font={10} foregroundStyle="secondaryLabel">{trip.kind === "flight" ? "登机口" : "检票口"}</Text>
-          <Text font={18} fontWeight="bold">{gateText(trip)}</Text>
-        </VStack>
-        <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
-          <Text font={10} foregroundStyle="secondaryLabel">座位</Text>
-          <Text font={16} fontWeight="bold" lineLimit={1}>{trip.seat || "待定"}</Text>
-        </VStack>
-        <VStack alignment="trailing" spacing={1}>
-          <Text font={10} foregroundStyle="secondaryLabel">{countdownLabel(trip.departAt, now)}</Text>
-          <Text font={11} fontWeight="semibold" foregroundStyle={color} lineLimit={1}>{trip.hasCode ? "码已导入" : "官方出示"}</Text>
-        </VStack>
+      <HStack spacing={0} frame={{ maxWidth: "infinity" }} padding={{ top: 7 }}>
+        <LargeMetric label={trip.kind === "flight" ? "登机口" : "检票口"} value={gateText(trip)} labelColor="secondaryLabel" valueColor="label" />
+        <MetricRule color="separator" />
+        <LargeMetric label="座位" value={trip.seat || "待定"} labelColor="secondaryLabel" valueColor="label" />
+        <MetricRule color="separator" />
+        <LargeMetric label="舱位" value={trip.cabin || (trip.kind === "rail" ? "铁路" : "航班")} labelColor="secondaryLabel" valueColor="label" />
       </HStack>
-      {props.trips.length > 1 ? (
-        <VStack alignment="leading" spacing={6} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+      <Spacer minLength={0} />
+      {extras.length ? (
+        <VStack alignment="leading" spacing={4} frame={{ maxWidth: "infinity", alignment: "leading" }} padding={{ top: 6 }}>
           <Rectangle fill="separator" frame={{ height: 0.5 }} />
-          {props.trips.slice(1, 3).map(item => (
-            <HStack key={item.id} spacing={8}>
-              <Image systemName={KIND_META[item.kind].icon} font={11} foregroundStyle={item.kind === "rail" ? "#E5484D" : "#0A84FF"} frame={{ width: 16 }} />
-              <Text font={11} fontWeight="semibold" lineLimit={1}>{item.code}</Text>
-              <Text font={11} foregroundStyle="secondaryLabel" lineLimit={1}>{shortPlace(item.from, item.fromCode)} → {shortPlace(item.to, item.toCode)}</Text>
-              <Spacer />
-              <Text font={11} foregroundStyle="secondaryLabel">{dayLabel(item.departAt, now)} {timeOf(item.departAt)}</Text>
-            </HStack>
+          {extras.map(item => (
+            <VStack key={item.id} padding={{ top: 2 }}>
+              <NextTripRow trip={item} now={now} text="label" sub="secondaryLabel" accent={item.kind === "rail" ? "#E5484D" : "#0A84FF"} />
+            </VStack>
           ))}
         </VStack>
       ) : null}
-    </VStack>
+      {extras.length <= 1 ? (
+        <VStack frame={{ maxWidth: "infinity" }} padding={{ top: extras.length ? 5 : 0 }}>
+          <LargeFooter
+            trip={trip}
+            chip="rgba(120,120,128,0.12)"
+            text="label"
+            sub="secondaryLabel"
+            accent={color}
+          />
+        </VStack>
+      ) : null}
+    </LargeSurface>
   )
 }
 
@@ -222,14 +384,150 @@ function TagText(props: { text: string; color: string }) {
   )
 }
 
-function BoardingView(props: { trip: WidgetTrip; family: string; now: number; next?: WidgetTrip }) {
+function BoardingLarge(props: { trip: WidgetTrip; now: number; next?: WidgetTrip; width: number; height?: number }) {
+  const { trip, now } = props
+  const mapHeight = largeMapHeight(props.height, !props.next)
+  return (
+    <LargeSurface trip={trip} theme="boarding" width={props.width} mapHeight={mapHeight} background="#0B1F3A" shadow="rgba(0,0,20,0.36)">
+      <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
+        <PlatformIcon id={trip.source} size={18} />
+        <Text font={13} fontWeight="bold" foregroundStyle="#FFFFFF" lineLimit={1}>{trip.code}</Text>
+        <Text font={9} fontWeight="bold" foregroundStyle="#64D2FF">BOARDING PASS</Text>
+        <Spacer minLength={3} />
+        <ActionButtons compact color="rgba(218,231,247,0.72)" />
+      </HStack>
+      <VStack alignment="leading" spacing={0} frame={{ maxWidth: "infinity", alignment: "leading" }} padding={{ top: 5 }}>
+        <LargeRoute trip={trip} accent="#64D2FF" titleColor="#FFFFFF" subColor="#B8C7DD" />
+      </VStack>
+      <VStack frame={{ maxWidth: "infinity" }} padding={{ top: 6 }}>
+        <Rectangle fill="rgba(255,255,255,0.17)" frame={{ height: 0.5 }} />
+      </VStack>
+      <HStack spacing={0} frame={{ maxWidth: "infinity" }} padding={{ top: 6 }}>
+        <LargeMetric
+          label={`登机口${trip.terminal ? ` ${trip.terminal}` : ""}`}
+          value={gateText(trip)}
+          labelColor="#8FA5C4"
+          valueColor="#FFFFFF"
+        />
+        <MetricRule color="rgba(255,255,255,0.16)" />
+        <LargeMetric label="座位" value={trip.seat || "待定"} labelColor="#8FA5C4" valueColor="#FFFFFF" />
+        <MetricRule color="rgba(255,255,255,0.16)" />
+        <LargeMetric label="日期" value={dayLabel(trip.departAt, now)} labelColor="#8FA5C4" valueColor="#FFFFFF" valueSize={13} />
+      </HStack>
+      <Spacer minLength={0} />
+      {props.next ? (
+        <VStack frame={{ maxWidth: "infinity" }} padding={{ top: 5 }}>
+          <NextTripRow trip={props.next} now={now} text="#FFFFFF" sub="#9BB0CB" accent="#64D2FF" />
+        </VStack>
+      ) : null}
+      <VStack frame={{ maxWidth: "infinity" }} padding={{ top: 6 }}>
+        <LargeFooter trip={trip} chip="rgba(255,255,255,0.085)" text="#FFFFFF" sub="#92A8C5" accent="#64D2FF" />
+      </VStack>
+    </LargeSurface>
+  )
+}
+
+function RailLarge(props: { trip: WidgetTrip; now: number; next?: WidgetTrip; width: number; height?: number }) {
+  const { trip, now } = props
+  const mapHeight = largeMapHeight(props.height, !props.next)
+  return (
+    <LargeSurface trip={trip} theme="rail" width={props.width} mapHeight={mapHeight} background="#F7F4EE" shadow="rgba(68,42,22,0.17)">
+      <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
+        <PlatformIcon id={trip.source} size={18} />
+        <Text font={13} fontWeight="bold" foregroundStyle="#1C1C1E" lineLimit={1}>{trip.code}</Text>
+        <Text font={9} fontWeight="bold" foregroundStyle="#D93A32">TRAIN TICKET</Text>
+        <Spacer minLength={3} />
+        <ActionButtons compact color="#8A776A" />
+      </HStack>
+      <VStack alignment="leading" spacing={0} frame={{ maxWidth: "infinity", alignment: "leading" }} padding={{ top: 5 }}>
+        <LargeRoute trip={trip} accent="#D93A32" titleColor="#1C1C1E" subColor="#77716A" />
+      </VStack>
+      <VStack frame={{ maxWidth: "infinity" }} padding={{ top: 6 }}>
+        <Rectangle fill="rgba(54,36,24,0.13)" frame={{ height: 0.5 }} />
+      </VStack>
+      <HStack spacing={0} frame={{ maxWidth: "infinity" }} padding={{ top: 6 }}>
+        <LargeMetric label="检票口" value={gateText(trip)} labelColor="#77716A" valueColor="#1C1C1E" />
+        <MetricRule color="rgba(54,36,24,0.12)" />
+        <LargeMetric
+          label={`座位${trip.coach ? ` ${trip.coach}车` : ""}`}
+          value={trip.seat || "待定"}
+          labelColor="#77716A"
+          valueColor="#1C1C1E"
+        />
+        <MetricRule color="rgba(54,36,24,0.12)" />
+        <LargeMetric label="日期" value={dayLabel(trip.departAt, now)} labelColor="#77716A" valueColor="#1C1C1E" valueSize={13} />
+      </HStack>
+      <Spacer minLength={0} />
+      {props.next ? (
+        <VStack frame={{ maxWidth: "infinity" }} padding={{ top: 5 }}>
+          <NextTripRow trip={props.next} now={now} text="#1C1C1E" sub="#77716A" accent="#D93A32" />
+        </VStack>
+      ) : null}
+      <VStack frame={{ maxWidth: "infinity" }} padding={{ top: 6 }}>
+        <LargeFooter trip={trip} chip="rgba(68,45,25,0.055)" text="#2A211C" sub="#7A6A5E" accent="#D93A32" />
+      </VStack>
+    </LargeSurface>
+  )
+}
+
+function AgendaLarge(props: { trips: WidgetTrip[]; now: number; trip: WidgetTrip; width: number; height?: number }) {
+  const { trips, now, trip } = props
+  const count = Math.min(4, trips.length)
+  const items = trips.slice(0, count)
+  const mapHeight = Math.min(210, largeMapHeight(props.height, false) + (4 - count) * 6)
+  return (
+    <LargeSurface trip={trip} theme="agenda" width={props.width} mapHeight={mapHeight} background="systemBackground" shadow="rgba(0,0,0,0.13)">
+      <HStack spacing={6} frame={{ maxWidth: "infinity" }}>
+        <Text font={13} fontWeight="bold">接下来</Text>
+        <Text font={10} foregroundStyle="secondaryLabel">{trips.length} 程</Text>
+        <Spacer />
+        <ActionButtons compact />
+      </HStack>
+      <VStack alignment="leading" spacing={count <= 2 ? 10 : 7} frame={{ maxWidth: "infinity", alignment: "leading" }} padding={{ top: 7 }}>
+        {items.map((item, index) => (
+          <HStack key={item.id} spacing={8} frame={{ maxWidth: "infinity" }}>
+            <PlatformIcon id={item.source} size={count <= 2 ? 31 : 27} />
+            <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+              <HStack spacing={5}>
+                <Text font={13} fontWeight="bold" lineLimit={1}>{item.code}</Text>
+                <Text font={10} foregroundStyle="secondaryLabel" lineLimit={1} minScaleFactor={0.68}>
+                  {shortPlace(item.from, item.fromCode)} → {shortPlace(item.to, item.toCode)}
+                </Text>
+              </HStack>
+              <Text font={9} foregroundStyle="secondaryLabel" lineLimit={1} minScaleFactor={0.7}>
+                {dayLabel(item.departAt, now)} {timeOf(item.departAt)} · {item.gate ? `${item.kind === "flight" ? "登机口" : "检票口"} ${item.gate}` : seatText(item)}
+              </Text>
+            </VStack>
+            {index === 0 ? <TagText text={statusLabel(item.status)} color={statusColor(item)} /> : null}
+          </HStack>
+        ))}
+      </VStack>
+      <Spacer minLength={0} />
+      {count < 4 ? (
+        <HStack
+          spacing={6}
+          frame={{ maxWidth: "infinity" }}
+          padding={{ horizontal: 9, vertical: 6 }}
+          background={{ style: "rgba(120,120,128,0.12)" as any, shape: { type: "rect", cornerRadius: 11, style: "continuous" } }}
+        >
+          <Image systemName="calendar" font={10} foregroundStyle="secondaryLabel" />
+          <Text font={10} foregroundStyle="secondaryLabel" lineLimit={1}>已显示 {count} 程</Text>
+          <Spacer />
+          <Text font={10} fontWeight="semibold" foregroundStyle="#0A84FF">打开 App 查看全部</Text>
+        </HStack>
+      ) : null}
+    </LargeSurface>
+  )
+}
+
+function BoardingView(props: { trip: WidgetTrip; family: string; now: number; next?: WidgetTrip; width: number; height?: number }) {
   const { trip, now } = props
   const large = props.family === "systemLarge" || props.family === "systemExtraLarge" || props.family === "systemExtraLargePortrait"
   const medium = props.family === "systemMedium"
   const bg = "#0B1F3A"
+  if (large) return <BoardingLarge trip={trip} now={now} next={props.next} width={props.width} height={props.height} />
   return (
     <VStack alignment="leading" spacing={medium || large ? 8 : 7} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background={bg} widgetBackground={bg}>
-      {large ? <RouteMap trip={trip} width={largeMapWidth()} height={116} theme="boarding" /> : null}
       <HStack spacing={6}>
         <PlatformIcon id={trip.source} size={18} />
         <Text font={10} fontWeight="bold" foregroundStyle="#64D2FF">BOARDING PASS</Text>
@@ -277,13 +575,13 @@ function BoardingView(props: { trip: WidgetTrip; family: string; now: number; ne
   )
 }
 
-function RailView(props: { trip: WidgetTrip; family: string; now: number; next?: WidgetTrip }) {
+function RailView(props: { trip: WidgetTrip; family: string; now: number; next?: WidgetTrip; width: number; height?: number }) {
   const { trip, now } = props
   const large = props.family === "systemLarge" || props.family === "systemExtraLarge" || props.family === "systemExtraLargePortrait"
   const medium = props.family === "systemMedium"
+  if (large) return <RailLarge trip={trip} now={now} next={props.next} width={props.width} height={props.height} />
   return (
     <VStack alignment="leading" spacing={medium || large ? 8 : 7} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="#F7F4EE" widgetBackground="#F7F4EE">
-      {large ? <RouteMap trip={trip} width={largeMapWidth()} height={116} theme="rail" /> : null}
       <HStack spacing={6}>
         <PlatformIcon id={trip.source} size={18} />
         <Text font={10} fontWeight="bold" foregroundStyle="#D93A32">TRAIN TICKET</Text>
@@ -331,13 +629,13 @@ function RailView(props: { trip: WidgetTrip; family: string; now: number; next?:
   )
 }
 
-function AgendaView(props: { trips: WidgetTrip[]; family: string; now: number; trip: WidgetTrip }) {
+function AgendaView(props: { trips: WidgetTrip[]; family: string; now: number; trip: WidgetTrip; width: number; height?: number }) {
   const { trips, now, trip } = props
   const large = props.family === "systemLarge" || props.family === "systemExtraLarge" || props.family === "systemExtraLargePortrait"
+  if (large) return <AgendaLarge trips={trips} now={now} trip={trip} width={props.width} height={props.height} />
   const count = large ? 4 : props.family === "systemMedium" ? 2 : 1
   return (
     <VStack alignment="leading" spacing={8} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="systemBackground" widgetBackground="systemBackground">
-      {large ? <RouteMap trip={trip} width={largeMapWidth()} height={122} theme="agenda" /> : null}
       <HStack spacing={6}>
         <Text font={13} fontWeight="bold">接下来</Text>
         <Text font={10} foregroundStyle="secondaryLabel">{dayLabel(trip.departAt, now)}</Text>
@@ -399,6 +697,8 @@ export function WidgetView(props: {
   selectedIndex?: number
   now?: number
   fallbackStyle?: WidgetStyle
+  displayWidth?: number
+  displayHeight?: number
 }) {
   const now = props.now ?? Date.now()
   const trips = props.snapshot?.trips ?? []
@@ -410,10 +710,12 @@ export function WidgetView(props: {
   if (props.family === "accessoryCircular") return <AccessoryCircular trip={trip} now={now} />
   if (props.family === "accessoryInline") return <AccessoryInline trip={trip} />
   const chosen = effectiveStyle(style, trip)
-  if (chosen === "agenda") return <AgendaView trips={trips.slice(index)} family={props.family} now={now} trip={trip} />
-  if (chosen === "boarding") return <BoardingView trip={trip} family={props.family} now={now} next={trips[index + 1]} />
-  if (chosen === "rail") return <RailView trip={trip} family={props.family} now={now} next={trips[index + 1]} />
+  const width = largeMapWidth(props.displayWidth)
+  const height = props.displayHeight
+  if (chosen === "agenda") return <AgendaView trips={trips.slice(index)} family={props.family} now={now} trip={trip} width={width} height={height} />
+  if (chosen === "boarding") return <BoardingView trip={trip} family={props.family} now={now} next={trips[index + 1]} width={width} height={height} />
+  if (chosen === "rail") return <RailView trip={trip} family={props.family} now={now} next={trips[index + 1]} width={width} height={height} />
   if (props.family === "systemMedium") return <AutoMedium trip={trip} next={trips[index + 1]} now={now} />
-  if (props.family === "systemLarge" || props.family === "systemExtraLarge" || props.family === "systemExtraLargePortrait") return <AutoLarge trip={trip} trips={trips.slice(index)} now={now} />
+  if (props.family === "systemLarge" || props.family === "systemExtraLarge" || props.family === "systemExtraLargePortrait") return <AutoLarge trip={trip} trips={trips.slice(index)} now={now} width={width} height={height} />
   return <AutoSmall trip={trip} now={now} />
 }

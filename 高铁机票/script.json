@@ -3,7 +3,7 @@
   "entry": "index.tsx",
   "icon": "airplane.circle.fill",
   "color": "rgba(15, 118, 255, 1)",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "12306 rail tickets, flights, boarding passes and travel widgets in one place.",
   "author": {
     "name": "TomCatXue",

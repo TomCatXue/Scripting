@@ -3,6 +3,17 @@ export interface MapPoint {
   y: number
 }
 
+export interface RouteRegion {
+  center: {
+    latitude: number
+    longitude: number
+  }
+  span: {
+    latitudeDelta: number
+    longitudeDelta: number
+  }
+}
+
 export interface RouteGeometry {
   from: MapPoint
   to: MapPoint
@@ -111,6 +122,16 @@ export function coordinatesOf(name?: string, code?: string): [number, number] | 
   return null
 }
 
+function mercatorY(latitude: number): number {
+  const radians = Math.PI / 180
+  return Math.log(Math.tan(Math.PI / 4 + latitude * radians / 2)) * 180 / Math.PI
+}
+
+function inverseMercatorY(y: number): number {
+  const radians = Math.PI / 180
+  return (2 * Math.atan(Math.exp(y * radians)) - Math.PI / 2) * 180 / Math.PI
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
@@ -120,6 +141,34 @@ function quadratic(from: MapPoint, control: MapPoint, to: MapPoint, t: number): 
   return { x: a * from.x + b * control.x + c * to.x, y: a * from.y + b * control.y + c * to.y }
 }
 
+function curveGeometry(
+  from: MapPoint,
+  to: MapPoint,
+  width: number,
+  height: number,
+  visibleHeight: number,
+  knownCoordinates: boolean,
+): RouteGeometry {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const distance = Math.hypot(dx, dy) || 1
+  let nx = -dy / distance
+  let ny = dx / distance
+  if (ny > 0) {
+    nx = -nx
+    ny = -ny
+  }
+  const bend = clamp(distance * 0.13, 9, 22)
+  const control = {
+    x: clamp((from.x + to.x) / 2 + nx * bend, 20, width - 20),
+    y: clamp((from.y + to.y) / 2 + ny * bend, 27, Math.max(29, visibleHeight - 25)),
+  }
+  const mid = quadratic(from, control, to, 0.5)
+  const path = Array.from({ length: 17 }, (_, index) => quadratic(from, control, to, index / 16))
+  const angle = Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI
+  return { from, to, control, mid, path, angle, knownCoordinates }
+}
+
 export function buildRouteGeometry(
   fromName: string | undefined,
   toName: string | undefined,
@@ -127,10 +176,23 @@ export function buildRouteGeometry(
   toCode: string | undefined,
   width: number,
   height: number,
+  options?: { visibleHeight?: number; from?: MapPoint; to?: MapPoint },
 ): RouteGeometry {
-  const padX = 34
-  const padTop = 31
-  const padBottom = 26
+  const visibleHeight = clamp(options?.visibleHeight ?? height, 64, height)
+  const padX = clamp(width * 0.14, 34, 58)
+  const padTop = Math.min(35, Math.max(24, height * 0.22))
+  const padBottom = Math.min(34, Math.max(22, height * 0.22))
+  if (options?.from && options?.to) {
+    const from = {
+      x: clamp(options.from.x, 10, width - 10),
+      y: clamp(options.from.y, 10, visibleHeight - 10),
+    }
+    const to = {
+      x: clamp(options.to.x, 10, width - 10),
+      y: clamp(options.to.y, 10, visibleHeight - 10),
+    }
+    return curveGeometry(from, to, width, height, visibleHeight, true)
+  }
   const fromCoord = coordinatesOf(fromName, fromCode)
   const toCoord = coordinatesOf(toName, toCode)
   let from: MapPoint
@@ -139,14 +201,14 @@ export function buildRouteGeometry(
   if (fromCoord && toCoord) {
     const same = Math.abs(fromCoord[0] - toCoord[0]) < 0.01 && Math.abs(fromCoord[1] - toCoord[1]) < 0.01
     if (same) {
-      from = { x: padX, y: height - padBottom - 6 }
+      from = { x: padX, y: visibleHeight - padBottom - 4 }
       to = { x: width - padX, y: padTop + 8 }
       knownCoordinates = false
     } else {
       const minLon = Math.min(fromCoord[1], toCoord[1]), maxLon = Math.max(fromCoord[1], toCoord[1])
       const minLat = Math.min(fromCoord[0], toCoord[0]), maxLat = Math.max(fromCoord[0], toCoord[0])
       const x0 = padX, x1 = width - padX
-      const y0 = padTop + 4, y1 = height - padBottom
+      const y0 = padTop + 4, y1 = visibleHeight - padBottom
       from = {
         x: x0 + (fromCoord[1] - minLon) / (maxLon - minLon) * (x1 - x0),
         y: y0 + (maxLat - fromCoord[0]) / (maxLat - minLat) * (y1 - y0),
@@ -157,19 +219,86 @@ export function buildRouteGeometry(
       }
     }
   } else {
-    from = { x: padX, y: height - padBottom - 8 }
+    from = { x: padX, y: visibleHeight - padBottom - 6 }
     to = { x: width - padX, y: padTop + 12 }
   }
-  const dx = to.x - from.x, dy = to.y - from.y
-  const distance = Math.hypot(dx, dy) || 1
-  const nx = -dy / distance, ny = dx / distance
-  const bend = Math.min(26, Math.max(12, distance * 0.16))
-  const control = {
-    x: clamp((from.x + to.x) / 2 + nx * bend, padX, width - padX),
-    y: clamp((from.y + to.y) / 2 + ny * bend, padTop + 4, height - padBottom),
+  return curveGeometry(from, to, width, height, visibleHeight, knownCoordinates)
+}
+
+export function routeRegion(
+  fromName: string | undefined,
+  toName: string | undefined,
+  fromCode: string | undefined,
+  toCode: string | undefined,
+  width: number,
+  height: number,
+  padding?: { horizontal?: number; top?: number; bottom?: number },
+): RouteRegion | null {
+  const from = coordinatesOf(fromName, fromCode)
+  const to = coordinatesOf(toName, toCode)
+  if (!from || !to) return null
+  if (Math.abs(from[0] - to[0]) < 0.01 && Math.abs(from[1] - to[1]) < 0.01) return null
+  const safeWidth = Math.max(120, width)
+  const safeHeight = Math.max(90, height)
+  const padX = clamp(padding?.horizontal ?? safeWidth * 0.14, 24, safeWidth * 0.34)
+  const padTop = clamp(padding?.top ?? 34, 16, safeHeight * 0.42)
+  const padBottom = clamp(padding?.bottom ?? 46, 16, safeHeight * 0.48)
+  const usableWidth = Math.max(32, safeWidth - padX * 2)
+  const usableHeight = Math.max(24, safeHeight - padTop - padBottom)
+  const fromMercator = mercatorY(from[0])
+  const toMercator = mercatorY(to[0])
+  let longitudeDelta = to[1] - from[1]
+  if (longitudeDelta > 180) longitudeDelta -= 360
+  else if (longitudeDelta < -180) longitudeDelta += 360
+  const dx = Math.abs(longitudeDelta)
+  const dy = Math.abs(fromMercator - toMercator)
+  const verticalSpan = Math.max(
+    dy * safeHeight / usableHeight,
+    dx * safeHeight / usableWidth,
+    0.65,
+  )
+  const horizontalSpan = verticalSpan * safeWidth / safeHeight
+  const desiredMidY = padTop + usableHeight / 2
+  const centerMercator = (fromMercator + toMercator) / 2 +
+    (desiredMidY - safeHeight / 2) * verticalSpan / safeHeight
+  const north = inverseMercatorY(centerMercator + verticalSpan / 2)
+  const south = inverseMercatorY(centerMercator - verticalSpan / 2)
+  const rawCenterLongitude = from[1] + longitudeDelta / 2
+  const centerLongitude = ((rawCenterLongitude + 180) % 360 + 360) % 360 - 180
+  return {
+    center: {
+      latitude: inverseMercatorY(centerMercator),
+      longitude: centerLongitude,
+    },
+    span: {
+      latitudeDelta: Math.max(0.01, north - south),
+      longitudeDelta: Math.max(0.01, Math.min(330, horizontalSpan)),
+    },
   }
-  const mid = quadratic(from, control, to, 0.5)
-  const path = Array.from({ length: 17 }, (_, index) => quadratic(from, control, to, index / 16))
-  const angle = Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI
-  return { from, to, control, mid, path, angle, knownCoordinates }
+}
+
+export function normalizedMapPoint(x: number, y: number, width: number, height: number): MapPoint {
+  return {
+    x: x / Math.max(1, width),
+    y: y / Math.max(1, height),
+  }
+}
+
+export function routeMapCacheKey(route: {
+  from?: string
+  to?: string
+  fromCode?: string
+  toCode?: string
+}): string {
+  const from = coordinatesOf(route.from, route.fromCode)
+  const to = coordinatesOf(route.to, route.toCode)
+  if (!from || !to) return ""
+  if (Math.abs(from[0] - to[0]) < 0.01 && Math.abs(from[1] - to[1]) < 0.01) return ""
+  const identity = `${from[0].toFixed(4)},${from[1].toFixed(4)}>${to[0].toFixed(4)},${to[1].toFixed(4)}`
+  let hash = 2166136261
+  for (let index = 0; index < identity.length; index += 1) {
+    hash ^= identity.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return `route-${(hash >>> 0).toString(36)}`
 }

@@ -13,6 +13,7 @@ import { refreshAll } from "../sync"
 import { HomeTab } from "./HomeTab"
 import { CodeTab } from "./CodeTab"
 import { MineTab } from "./MineTab"
+import { prepareRouteMapSnapshots } from "./routeMapCache"
 
 function RootTabView(props: { initialTab?: string; trips: any[]; loading: boolean; refreshing: boolean; revision: number; onClose: () => void; onRefresh: () => Promise<void>; onChanged: () => void }) {
   const initial = props.initialTab === "code" || props.initialTab === "mine" ? props.initialTab : "trips"
@@ -75,6 +76,15 @@ export function App(props: { initialTab?: string }) {
     })()
     return () => { alive = false }
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    void prepareRouteMapSnapshots(trips).then(changed => {
+      if (!alive || !changed) return
+      try { Widget.reloadAll() } catch { }
+    })
+    return () => { alive = false }
+  }, [trips])
 
   return (
     <RootTabView

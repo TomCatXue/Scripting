@@ -25,6 +25,7 @@ const platformPage = await import("../platformPage.ts")
 const widgetStyles = await import("../widgetStyles.ts")
 const platforms = await import("../platforms.ts")
 const routeMap = await import("../routeMap.ts")
+const routeMapCache = await import("../ui/routeMapCache.ts")
 
 function localIso(year: number, month: number, day: number, hour: number, minute: number): string {
   return new Date(year, month - 1, day, hour, minute, 0, 0).toISOString()
@@ -363,6 +364,95 @@ test("route map: known coordinates produce a bounded curved route geometry", () 
   assert.ok(fallback.from.x < fallback.to.x)
   const same = routeMap.buildRouteGeometry("北京", "北京", "PEK", "PEK", 308, 104)
   assert.equal(same.knownCoordinates, false)
+})
+
+test("route map: snapshot layouts, cache keys and region framing stay bounded", () => {
+  const region = routeMap.routeRegion("北京首都国际机场", "上海虹桥国际机场", "PEK", "SHA", 338, 168)
+  assert.ok(region)
+  assert.ok(region.center.latitude > 31 && region.center.latitude < 40)
+  assert.ok(region.center.longitude > 118 && region.center.longitude < 120)
+  assert.ok(region.span.latitudeDelta > 8)
+  assert.ok(region.span.longitudeDelta > 16)
+  assert.equal(routeMap.routeRegion("未知起点", "未知终点", "", "", 338, 168), null)
+  assert.equal(routeMap.routeRegion("北京", "北京", "PEK", "PEK", 338, 168), null)
+
+  const key = routeMap.routeMapCacheKey({ from: "北京首都国际机场", to: "上海虹桥国际机场", fromCode: "PEK", toCode: "SHA" })
+  assert.ok(key.startsWith("route-"))
+  assert.equal(
+    key,
+    routeMap.routeMapCacheKey({ from: "北京南站", to: "上海虹桥站", fromCode: "", toCode: "" }),
+  )
+  assert.notEqual(
+    key,
+    routeMap.routeMapCacheKey({ from: "上海虹桥国际机场", to: "北京首都国际机场", fromCode: "SHA", toCode: "PEK" }),
+  )
+  assert.equal(routeMap.routeMapCacheKey({ from: "未知", to: "终点" }), "")
+  assert.equal(routeMap.routeMapCacheKey({ from: "北京", to: "北京", fromCode: "PEK", toCode: "PEK" }), "")
+
+  const normalized = routeMap.normalizedMapPoint(676, -14, 338, 168)
+  assert.equal(normalized.x, 2)
+  assert.ok(normalized.y < 0)
+  const snapshotGeo = routeMap.buildRouteGeometry("北京", "上海", "PEK", "SHA", 338, 168, {
+    visibleHeight: 144,
+    from: { x: 68, y: 44 },
+    to: { x: 270, y: 112 },
+  })
+  assert.equal(snapshotGeo.from.x, 68)
+  assert.equal(snapshotGeo.to.y, 112)
+  for (const point of snapshotGeo.path) {
+    assert.ok(point.x >= 0 && point.x <= 338)
+    assert.ok(point.y >= 0 && point.y <= 168)
+  }
+})
+
+test("route map cache: primes light/dark snapshots and repairs an incomplete cache record", async () => {
+  resetTestState()
+  ;(globalThis as any).Script.env = "index"
+  ;(globalThis as any).Script.hasFullAccess = () => true
+  let calls = 0
+  ;(globalThis as any).MapSnapshotter = {
+    async take(options: any) {
+      calls += 1
+      return {
+        size: options.size,
+        image: {
+          toJPEGData() {
+            return (globalThis as any).Data.fromRawString(`jpeg-${options.appearance}`)
+          },
+        },
+        point(coordinate: any) {
+          return coordinate.latitude > 35 ? { x: 68, y: 34 } : { x: 270, y: 122 }
+        },
+      }
+    },
+  }
+  const trips = widgetStyles.sampleSnapshot(Date.parse("2026-12-28T00:00:00Z")).trips
+  const trip = trips[0]
+  assert.equal(await routeMapCache.prepareRouteMapSnapshots([trip], 1), true)
+  assert.equal(calls, 2)
+  assert.equal(await routeMapCache.prepareRouteMapSnapshots([trip], 1), false)
+  assert.equal(calls, 2)
+  const light = routeMapCache.readRouteMapSnapshot(trip, "light")
+  assert.ok(light)
+  assert.equal(light.image.mockImage, true)
+  assert.equal(light.from.x, 68 / 338)
+  assert.equal(light.to.y, 122 / 168)
+  const dark = routeMapCache.readRouteMapSnapshot(trip, "dark")
+  assert.ok(dark)
+
+  const indexPath = `${FileManager.appGroupDocumentsDirectory}/trippal/maps/cache.json`
+  const index = JSON.parse(FileManager.readAsStringSync(indexPath))
+  delete index.routes[0].positions.light
+  FileManager.writeAsStringSync(indexPath, JSON.stringify(index))
+  assert.equal(await routeMapCache.prepareRouteMapSnapshots([trip], 1), true)
+  assert.equal(calls, 3)
+  assert.ok(routeMapCache.readRouteMapSnapshot(trip, "light"))
+
+  ;(globalThis as any).Script.env = "widget"
+  assert.equal(await routeMapCache.prepareRouteMapSnapshots([trips[2]], 1), false)
+  assert.equal(calls, 3)
+  ;(globalThis as any).Script.env = "index"
+  delete (globalThis as any).MapSnapshotter
 })
 
 test("platforms: official icons exist and session/calendar states are recognized", () => {

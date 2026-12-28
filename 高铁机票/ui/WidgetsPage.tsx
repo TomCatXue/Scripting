@@ -8,6 +8,7 @@ import {
   Text,
   VStack,
   Widget,
+  useEffect,
   useState,
 } from "scripting"
 import {
@@ -24,6 +25,7 @@ import { loadSettings, loadSnapshot, patchSettings, syncSnapshot, type WidgetSna
 import { C, FONT } from "../theme"
 import { Card, NavRow, Note, Page, Rows, Title, ToggleRow, WideButton } from "./kit"
 import { WidgetView } from "./widgetViews"
+import { prepareRouteMapSnapshots } from "./routeMapCache"
 
 type SizeTab = "systemSmall" | "systemMedium" | "systemLarge" | "lock"
 
@@ -41,7 +43,7 @@ function previewIndex(style: WidgetStyle, snapshot: WidgetSnapshot): number {
   return 0
 }
 
-function Preview(props: { style: WidgetStyle; family: WidgetFamilyKey; snapshot: WidgetSnapshot; now?: number }) {
+function Preview(props: { key?: any; style: WidgetStyle; family: WidgetFamilyKey; snapshot: WidgetSnapshot; now?: number }) {
   const def = widgetFamilyDef(props.family) ?? WIDGET_FAMILIES[0]
   const available = Math.max(110, Device.screen.width - 54)
   const scale = Math.min(1, available / def.width)
@@ -62,6 +64,8 @@ function Preview(props: { style: WidgetStyle; family: WidgetFamilyKey; snapshot:
           selectedIndex={previewIndex(props.style, props.snapshot)}
           now={now}
           fallbackStyle={props.style}
+          displayWidth={def.width}
+          displayHeight={def.height}
         />
       </VStack>
     </VStack>
@@ -106,6 +110,14 @@ function StyleCard(props: { key?: any; style: WidgetStyleDef; family: WidgetFami
 function StyleDetailPage(props: { style: WidgetStyleDef; family: WidgetFamilyKey; snapshot: WidgetSnapshot; onChanged: () => void }) {
   const [selected, setSelected] = useState(() => defaultStyleFor(props.family, loadSettings()) === props.style.id)
   const [copied, setCopied] = useState(false)
+  const [previewMapRevision, setPreviewMapRevision] = useState(0)
+  useEffect(() => {
+    let alive = true
+    void prepareRouteMapSnapshots(props.snapshot.trips).then(changed => {
+      if (alive && changed) setPreviewMapRevision(value => value + 1)
+    })
+    return () => { alive = false }
+  }, [props.family, props.style.id])
   const slotName = props.family === "systemSmall" ? "小号" : props.family === "systemMedium" ? "中号" : "大号"
   async function setDefault() {
     const current = loadSettings()
@@ -124,7 +136,12 @@ function StyleDetailPage(props: { style: WidgetStyleDef; family: WidgetFamilyKey
   return (
     <Page title={props.style.name} hue={props.style.id === "rail" ? "#E5484D" : "#0A84FF"}>
       <VStack spacing={12} frame={{ maxWidth: "infinity" }}>
-        <Preview style={props.style.id} family={props.family} snapshot={props.snapshot} />
+        <Preview
+          key={`${props.style.id}-${props.family}-${previewMapRevision}`}
+          style={props.style.id}
+          family={props.family}
+          snapshot={props.snapshot}
+        />
       </VStack>
       <Text font={FONT.text} foregroundStyle={C.secondary} multilineTextAlignment="center" frame={{ maxWidth: "infinity" }} fixedSize={{ horizontal: false, vertical: true }}>
         {props.style.description}
@@ -156,8 +173,16 @@ export function WidgetsPage(props: { onChanged: () => void }) {
   const [demo, setDemo] = useState(!hasReal)
   const [tab, setTab] = useState<SizeTab>("systemMedium")
   const [, setRevision] = useState(0)
+  const [mapRevision, setMapRevision] = useState(0)
   const snapshot = demo || !hasReal ? sampleSnapshot(now) : real!
   const settings = loadSettings()
+  useEffect(() => {
+    let alive = true
+    void prepareRouteMapSnapshots(snapshot.trips).then(changed => {
+      if (alive && changed) setMapRevision(value => value + 1)
+    })
+    return () => { alive = false }
+  }, [demo, hasReal, real?.updatedAt])
   const changed = () => {
     setRevision(value => value + 1)
     props.onChanged()
@@ -186,7 +211,7 @@ export function WidgetsPage(props: { onChanged: () => void }) {
           {LOCK_FAMILIES.map(family => (
             <VStack key={family.id} alignment="leading" spacing={7}>
               <Text font={FONT.label} fontWeight="semibold" foregroundStyle={C.secondary}>{family.name}</Text>
-              <Preview style="auto" family={family.id} snapshot={snapshot} />
+              <Preview key={`${family.id}-${mapRevision}`} style="auto" family={family.id} snapshot={snapshot} />
             </VStack>
           ))}
           <Note text="锁屏颜色由系统根据壁纸和渲染模式决定；预览里用深色底展示结构。" />
@@ -196,7 +221,7 @@ export function WidgetsPage(props: { onChanged: () => void }) {
           <Title text={tab === "systemSmall" ? "小号样式" : tab === "systemMedium" ? "中号样式" : "大号样式"} more={`${WIDGET_STYLES.length} 款`} />
           {WIDGET_STYLES.map(style => (
             <StyleCard
-              key={style.id}
+              key={`${style.id}-${mapRevision}`}
               style={style}
               family={tab}
               snapshot={snapshot}

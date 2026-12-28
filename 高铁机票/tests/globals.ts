@@ -1,6 +1,7 @@
 const storage = new Map<string, any>()
 const keychain = new Map<string, string>()
 const files = new Map<string, string>()
+const binaryFiles = new Map<string, any>()
 const dirs = new Set<string>(["/mock", "/mock/appgroup"])
 
 let fetchHandler: (url: string, init?: any) => any = async () => ({
@@ -38,6 +39,7 @@ export function resetTestState(): void {
   storage.clear()
   keychain.clear()
   files.clear()
+  binaryFiles.clear()
   dirs.clear()
   dirs.add("/mock")
   dirs.add("/mock/appgroup")
@@ -85,7 +87,7 @@ export function installGlobals(): void {
   }
   g.FileManager = {
     appGroupDocumentsDirectory: "/mock/appgroup",
-    existsSync(path: string) { return files.has(normalizePath(path)) || dirs.has(normalizePath(path)) },
+    existsSync(path: string) { return files.has(normalizePath(path)) || binaryFiles.has(normalizePath(path)) || dirs.has(normalizePath(path)) },
     createDirectorySync(path: string, recursive = false) {
       const normalized = normalizePath(path)
       dirs.add(normalized)
@@ -106,8 +108,30 @@ export function installGlobals(): void {
       if (slash > 0) dirs.add(normalized.slice(0, slash))
       files.set(normalized, String(value))
     },
+    readAsDataSync(path: string) {
+      const value = binaryFiles.get(normalizePath(path))
+      if (value === undefined) throw new Error("ENOENT")
+      return value
+    },
+    writeAsDataSync(path: string, value: any) {
+      const normalized = normalizePath(path)
+      const slash = normalized.lastIndexOf("/")
+      if (slash > 0) dirs.add(normalized.slice(0, slash))
+      binaryFiles.set(normalized, value)
+    },
+    removeSync(path: string) {
+      const normalized = normalizePath(path)
+      files.delete(normalized)
+      binaryFiles.delete(normalized)
+    },
   }
   g.Data = MockData
+  g.UIImage = {
+    fromFile(path: string) {
+      const normalized = normalizePath(path)
+      return binaryFiles.has(normalized) ? { path: normalized, mockImage: true } : null
+    },
+  }
   g.Archive = {
     openForMode(_path: string, _mode: string) {
       return {
@@ -131,6 +155,8 @@ export function installGlobals(): void {
     async getAll() { return calendarEvents },
   }
   g.Script = {
+    env: "index",
+    hasFullAccess() { return true },
     async requestAccess() { return ["calendar"] },
     exit() { },
   }
