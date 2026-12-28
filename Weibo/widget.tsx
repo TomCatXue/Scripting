@@ -7,16 +7,16 @@ import {
   Text,
   VStack,
   Widget,
-  fetch,
   useCallback,
   useMemo,
 } from 'scripting'
+import { fetchHotSearchWithFallback } from './apis/weibo'
 import { useSettings } from './store/settings'
 
-// 版本标记：桌面上能看到 "v12" 说明加载的是最新代码
-const WIDGET_VERSION = 'v12'
+// 版本标记：桌面上能看到 "v14" 说明加载的是最新代码
+const WIDGET_VERSION = 'v14'
 
-function WidgetView({ list }: { list: any[] }) {
+function WidgetView({ list, stale }: { list: any[]; stale?: boolean }) {
   const [settings] = useSettings()
   const { height } = Widget.displaySize
   const paddingY = 12
@@ -52,6 +52,29 @@ function WidgetView({ list }: { list: any[] }) {
     const url = `https://m.weibo.cn/p/index?containerid=106003`
     return Script.createRunURLScheme(Script.name, { action: 'open', url })
   }, [])
+
+  // 既没拿到网络数据也没有缓存：给个提示，避免整块空白
+  if (list.length === 0) {
+    return (
+      <VStack
+        alignment='center'
+        spacing={4}
+        padding={{ horizontal: 14, vertical: paddingY }}
+        frame={Widget.displaySize}
+        widgetBackground={settings.background}
+      >
+        <Text font={settings.fontSize} foregroundStyle={settings.color}>
+          微博热搜暂时不可用
+        </Text>
+        <Text
+          font={Math.max(10, Math.round(settings.fontSize * 0.75))}
+          foregroundStyle={settings.timeColor}
+        >
+          网络异常，稍后自动重试
+        </Text>
+      </VStack>
+    )
+  }
 
   return (
     <VStack padding={{ horizontal: 14, vertical: paddingY }} frame={Widget.displaySize} spacing={0} widgetBackground={settings.background}>
@@ -94,7 +117,8 @@ function WidgetView({ list }: { list: any[] }) {
               <Image
                 systemName='clock.arrow.circlepath'
                 font={Math.max(10, Math.round(settings.fontSize * 0.7))}
-                foregroundStyle={settings.timeColor}
+                // 缓存兜底时用橙色提示数据不是最新的
+                foregroundStyle={stale ? '#ff9f0a' : settings.timeColor}
               />
               <Text
                 font={Math.max(10, Math.round(settings.fontSize * 0.7))}
@@ -163,7 +187,8 @@ function WidgetView({ list }: { list: any[] }) {
 }
 
 ; (async () => {
-  const url = 'https://weibointl.api.weibo.cn/portal.php?ct=feed&a=search_hot'
-  const { data } = await fetch(url).then((resp) => resp.json())
-  Widget.present(<WidgetView list={Array.isArray(data) ? data : []} />)
+  // 网络请求自带 8 秒超时；超时/失败回退到上次成功的缓存，
+  // 保证一定能在小组件运行时超时（约 16 秒）前 present
+  const snapshot = await fetchHotSearchWithFallback()
+  Widget.present(<WidgetView list={snapshot.list} stale={snapshot.fromCache} />)
 })()
