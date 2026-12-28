@@ -1,4 +1,4 @@
-import { Button, Capsule, HStack, Image, Rectangle, Spacer, Text, VStack } from "scripting"
+import { Button, Capsule, HStack, Image, Rectangle, Spacer, Text, VStack, Widget } from "scripting"
 import {
   KIND_META,
   SOURCE_META,
@@ -12,6 +12,7 @@ import {
 import { resolveWidgetStyle, type WidgetSnapshot, type WidgetStyle } from "../store"
 import { NextTripIntent, RefreshTripsIntent } from "../app_intents"
 import { PlatformIcon } from "./platformIcon"
+import { RouteMap } from "./routeMap"
 
 function parameterStyle(raw: unknown, fallback: WidgetStyle): WidgetStyle {
   const value = String(raw ?? "").trim()
@@ -44,6 +45,10 @@ function statusColor(trip: WidgetTrip): string {
   if (trip.status === "departed") return "#64D2FF"
   if (trip.status === "arrived") return "#30D158"
   return "#0A84FF"
+}
+
+function largeMapWidth(): number {
+  return Math.max(260, Math.floor((Widget.displaySize?.width ?? 338) - 30))
 }
 
 function effectiveStyle(style: WidgetStyle, trip: WidgetTrip): "auto" | "boarding" | "rail" | "agenda" {
@@ -151,8 +156,10 @@ function AutoMedium(props: { trip: WidgetTrip; next?: WidgetTrip; now: number })
 function AutoLarge(props: { trip: WidgetTrip; trips: WidgetTrip[]; now: number }) {
   const { trip, now } = props
   const color = trip.kind === "rail" ? "#E5484D" : "#0A84FF"
+  const mapHeight = props.trips.length > 1 ? 104 : 132
   return (
-    <VStack alignment="leading" spacing={10} padding={16} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="systemBackground" widgetBackground="systemBackground">
+    <VStack alignment="leading" spacing={8} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="systemBackground" widgetBackground="systemBackground">
+      <RouteMap trip={trip} width={largeMapWidth()} height={mapHeight} theme="auto" />
       <HStack spacing={8}>
         <Text font={14} fontWeight="bold">下一程</Text>
         <TagText text={statusLabel(trip.status)} color={statusColor(trip)} />
@@ -192,7 +199,7 @@ function AutoLarge(props: { trip: WidgetTrip; trips: WidgetTrip[]; now: number }
       {props.trips.length > 1 ? (
         <VStack alignment="leading" spacing={6} frame={{ maxWidth: "infinity", alignment: "leading" }}>
           <Rectangle fill="separator" frame={{ height: 0.5 }} />
-          {props.trips.slice(1, 4).map(item => (
+          {props.trips.slice(1, 3).map(item => (
             <HStack key={item.id} spacing={8}>
               <Image systemName={KIND_META[item.kind].icon} font={11} foregroundStyle={item.kind === "rail" ? "#E5484D" : "#0A84FF"} frame={{ width: 16 }} />
               <Text font={11} fontWeight="semibold" lineLimit={1}>{item.code}</Text>
@@ -221,7 +228,8 @@ function BoardingView(props: { trip: WidgetTrip; family: string; now: number; ne
   const medium = props.family === "systemMedium"
   const bg = "#0B1F3A"
   return (
-    <VStack alignment="leading" spacing={medium || large ? 10 : 7} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background={bg} widgetBackground={bg}>
+    <VStack alignment="leading" spacing={medium || large ? 8 : 7} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background={bg} widgetBackground={bg}>
+      {large ? <RouteMap trip={trip} width={largeMapWidth()} height={116} theme="boarding" /> : null}
       <HStack spacing={6}>
         <PlatformIcon id={trip.source} size={18} />
         <Text font={10} fontWeight="bold" foregroundStyle="#64D2FF">BOARDING PASS</Text>
@@ -274,7 +282,8 @@ function RailView(props: { trip: WidgetTrip; family: string; now: number; next?:
   const large = props.family === "systemLarge" || props.family === "systemExtraLarge" || props.family === "systemExtraLargePortrait"
   const medium = props.family === "systemMedium"
   return (
-    <VStack alignment="leading" spacing={medium || large ? 10 : 7} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="#F7F4EE" widgetBackground="#F7F4EE">
+    <VStack alignment="leading" spacing={medium || large ? 8 : 7} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="#F7F4EE" widgetBackground="#F7F4EE">
+      {large ? <RouteMap trip={trip} width={largeMapWidth()} height={116} theme="rail" /> : null}
       <HStack spacing={6}>
         <PlatformIcon id={trip.source} size={18} />
         <Text font={10} fontWeight="bold" foregroundStyle="#D93A32">TRAIN TICKET</Text>
@@ -328,6 +337,7 @@ function AgendaView(props: { trips: WidgetTrip[]; family: string; now: number; t
   const count = large ? 4 : props.family === "systemMedium" ? 2 : 1
   return (
     <VStack alignment="leading" spacing={8} padding={15} frame={{ maxWidth: "infinity", maxHeight: "infinity" }} background="systemBackground" widgetBackground="systemBackground">
+      {large ? <RouteMap trip={trip} width={largeMapWidth()} height={122} theme="agenda" /> : null}
       <HStack spacing={6}>
         <Text font={13} fontWeight="bold">接下来</Text>
         <Text font={10} foregroundStyle="secondaryLabel">{dayLabel(trip.departAt, now)}</Text>

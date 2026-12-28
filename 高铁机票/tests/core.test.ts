@@ -24,6 +24,7 @@ const codes = await import("../codes.ts")
 const platformPage = await import("../platformPage.ts")
 const widgetStyles = await import("../widgetStyles.ts")
 const platforms = await import("../platforms.ts")
+const routeMap = await import("../routeMap.ts")
 
 function localIso(year: number, month: number, day: number, hour: number, minute: number): string {
   return new Date(year, month - 1, day, hour, minute, 0, 0).toISOString()
@@ -344,6 +345,24 @@ test("widget styles: per-size defaults and sample snapshot", () => {
   assert.ok(snapshot.trips.some(trip => trip.kind === "flight"))
   assert.ok(snapshot.trips.some(trip => trip.kind === "rail"))
   assert.ok(snapshot.trips[0].hasCode)
+})
+
+test("route map: known coordinates produce a bounded curved route geometry", () => {
+  const geo = routeMap.buildRouteGeometry("北京首都国际机场", "上海虹桥国际机场", "PEK", "SHA", 308, 104)
+  assert.equal(geo.knownCoordinates, true)
+  assert.equal(geo.path.length, 17)
+  assert.ok(geo.from.x < geo.to.x)
+  assert.ok(geo.from.y < geo.to.y)
+  for (const point of geo.path) {
+    assert.ok(point.x >= 0 && point.x <= 308)
+    assert.ok(point.y >= 0 && point.y <= 104)
+  }
+  assert.ok(geo.mid.x > geo.from.x && geo.mid.x < geo.to.x)
+  const fallback = routeMap.buildRouteGeometry("未知起点", "未知终点", "", "", 308, 104)
+  assert.equal(fallback.knownCoordinates, false)
+  assert.ok(fallback.from.x < fallback.to.x)
+  const same = routeMap.buildRouteGeometry("北京", "北京", "PEK", "PEK", 308, 104)
+  assert.equal(same.knownCoordinates, false)
 })
 
 test("platforms: official icons exist and session/calendar states are recognized", () => {
