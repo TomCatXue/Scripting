@@ -24,6 +24,7 @@
 | <img src="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Loon.png" height="20" /> | **[MutePanel](./MutePanel)** | 哑巴面板（DashBoard-Kit 聚合看板套件）：模块化聚合看板，长按切换类型。涵盖 Media Nexus、AI 配额/用量求和（DeepSeek / WorkBuddy / Codex / Antigravity）、黄金行情、Loon 流量、2x2 Bento 栅格 | `Small / Medium / Large` · 静默刷新 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/MutePanel)** / **[说明](./MutePanel/README.md)** |
 | <img src="https://weibo.com/favicon.ico" height="20" /> | **[Weibo](./Weibo)** | 微博热搜小组件 + 热搜原生浏览应用：实时热搜榜（热度角标、前 3 高亮）、深链直达微博国际版 / H5、应用内热搜列表下拉刷新与搜索 WebView 深色适配 | `Small / Medium / Large` · 原生跳转 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/Weibo)** / **[说明](./Weibo/README.md)** |
 | <img src="https://usemagpie.ai/favicon.ico" height="20" /> | **[DailyAIBill](./DailyAIBill)** | 每日 AI 账单：把 magpie 记录的 AI 用量打印成小票。总费用、请求/错误、Token 与缓存命中、连续使用天数，AGENT → 模型两级费用明细与堆叠占比。可配预算进度与汇率 | `Small / Medium / Large` · 小票质感 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/DailyAIBill)** / **[说明](./DailyAIBill/README.md)** |
+| 🔗 | **[应用连接](./应用连接)** | 应用连接：已连接/可连接分类页管理日历、提醒事项、闹钟、通讯录、文件、剪贴板、照片、健康、位置与家庭等 Scripting 原生能力；同一能力注册为交互式 Assistant Tool，可供内置智能体调用 | `App` · `Assistant Tool` · 原生权限 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/应用连接)** / **[说明](./应用连接/README.md)** |
 |  | **[CTExcel](./CTExcel)** | CTExcel（中国电信欧洲）套餐余量小组件：仪表盘 / 健身圆环 / 极简无框三种风格、液态玻璃与深浅色自适应、手机号中间三位脱敏开关、验证码自动识别登录与后台续期 | `Small / Medium / Large` · 锁屏组件 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/CTExcel)** / **[说明](./CTExcel/README.md)** |
 | 📦 | **[ParcelPal](./ParcelPal)** | 包裹助手：自动同步淘宝 / 菜鸟 / 京东 / 拼多多 / 丰巢 / 唯品会 / 得物快递与取件码，支持驿站匹配、位置提醒、实时活动、小组件刷新与快捷指令识别 | `Small / Medium / Large` · 锁屏与实时活动 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/ParcelPal)** / **[说明](./ParcelPal/README.md)** |
 | ✈️ | **[高铁机票](./高铁机票)** | 12306 官方登录与电子客票二维码、携程/飞猪/去哪儿/同程官方网页登录、航旅纵横等平台日历桥接、Apple 钱包 `.pkpass` 登机牌；各平台官方图标、四种小组件样式与小/中/大/锁屏实时预览 | `Small / Medium / Large` · 锁屏 · 样式预览 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/高铁机票)** / **[说明](./高铁机票/README.md)** |
@@ -85,7 +86,18 @@ Scripting/
     ├── theme.ts       # 小票配色与字号常量
     ├── global.d.ts    # Scripting 全局运行时类型补全
     └── README.md      # 配置与已知边界说明
-└── CTExcel/           # 脚本 5：CTExcel 套餐余量
+└── 应用连接/          # 脚本 5：应用连接
+    ├── script.json    # 独立页面与订阅配置
+    ├── index.tsx      # 独立页面入口
+    ├── assistant_tool.json # Assistant Tool 配置与参数声明
+    ├── assistant_tool.tsx  # 交互式工具注册入口
+    ├── ui.tsx         # 独立页面与共享组件
+    ├── tool_ui.tsx    # 工具内紧凑交互视图
+    ├── connectors.ts  # 连接器目录、筛选与工具输出协议
+    ├── store.ts       # 本地连接状态与权限请求
+    ├── tests/         # Node 原生回归测试
+    └── README.md      # 使用方式、权限边界与验证说明
+└── CTExcel/           # 脚本 6：CTExcel 套餐余量
     ├── script.json    # 项目配置（含订阅 remoteResource、图标、版本）
     ├── index.tsx      # App 内入口（设置页）
     ├── settings.tsx   # 设置页（账号登录/脱敏开关/风格与配色/三尺寸预览）
@@ -94,7 +106,7 @@ Scripting/
     ├── shared.ts      # 数据层（请求/Cookie/OCR/设置/手机号格式化与脱敏）
     ├── crypto.ts      # CTExcel 登录请求加密（AES-CBC / RSA / HMAC-SHA256）
     └── README.md      # 功能与订阅说明
-└── ParcelPal/         # 脚本 6：包裹助手
+└── ParcelPal/         # 脚本 7：包裹助手
     ├── script.json    # 项目配置（含订阅 remoteResource、图标、版本）
     ├── index.tsx      # App 内入口（Tab 与面板编排）
     ├── store.ts       # 本地存储、驿站匹配、小组件快照与签收自愈
@@ -106,7 +118,7 @@ Scripting/
     ├── utils/         # 各平台同步、解析、提醒与小组件调度
     ├── tests/         # 签收状态判定与同步回归测试
     └── README.md      # 功能与开发说明
-└── 高铁机票/          # 脚本 7：高铁机票
+└── 高铁机票/          # 脚本 8：高铁机票
     ├── script.json    # 项目配置（含订阅 remoteResource、图标、版本）
     ├── index.tsx      # App 入口（行程 / 出行码 / 我的）
     ├── widget.tsx     # 小组件入口（系统行程卡 / 登机牌 / 铁路车票 / 日程）
@@ -154,6 +166,9 @@ node --import "./ParcelPal/tests/register.mjs" "./ParcelPal/tests/signed_status.
 
 # 运行高铁机票行程解析、12306 与同步回归测试
 node --import "./高铁机票/tests/register.mjs" "./高铁机票/tests/core.test.ts"
+
+# 运行应用连接目录、状态与 Assistant Tool 协议回归测试
+node --import "./应用连接/tests/register.mjs" "./应用连接/tests/connectors.test.ts"
 ```
 
 ## License

@@ -1,0 +1,71 @@
+{
+  "displayName": "应用连接",
+  "id": "app_connectors",
+  "description": "展示并管理用户为当前脚本连接的原生能力，让用户按需连接日历、提醒事项、位置、健康等；完成后返回 connectedIds。不会修改 Scripting 全局工具、MCP 或其他脚本的权限。",
+  "icon": "link",
+  "color": "systemBlue",
+  "parameters": [
+    {
+      "type": "string",
+      "required": false,
+      "name": "title",
+      "enumValues": null,
+      "hint": "应用连接",
+      "description": "工具页面顶部显示的自定义标题，默认是「应用连接」。",
+      "visible": true
+    },
+    {
+      "type": "string",
+      "required": false,
+      "name": "description",
+      "enumValues": null,
+      "hint": "为了帮你安排行程，需要先连接日历。",
+      "description": "向用户解释为什么需要连接这些能力，会显示在标题下方。",
+      "visible": false
+    },
+    {
+      "type": "array",
+      "required": false,
+      "name": "suggestedIds",
+      "enumValues": null,
+      "hint": "[\"calendar\",\"reminders\"]",
+      "description": "智能体推荐用户优先连接的能力 ID 列表。可选 ID：calendar、reminders、alarms、contacts、fileSystem、clipboard、photos、health、location、homeKit。",
+      "visible": false
+    },
+    {
+      "type": "array",
+      "required": false,
+      "name": "requiredIds",
+      "enumValues": null,
+      "hint": "[\"calendar\"]",
+      "description": "本次调用希望用户连接的能力 ID 列表。未连接时会提示还缺哪些能力，并允许用户先返回当前状态。",
+      "visible": false
+    },
+    {
+      "type": "string",
+      "required": false,
+      "name": "finishLabel",
+      "enumValues": null,
+      "hint": "完成",
+      "description": "底部主按钮文案，默认是「完成」。",
+      "visible": false
+    },
+    {
+      "type": "enumeration",
+      "required": false,
+      "name": "mode",
+      "enumValues": [
+        "suggest",
+        "manage"
+      ],
+      "hint": "suggest",
+      "description": "suggest：优先显示智能体推荐/必需的能力；manage：默认展示全部可管理能力。",
+      "visible": false
+    }
+  ],
+  "requireApproval": false,
+  "autoApprove": false,
+  "scriptEditorOnly": false,
+  "supportsUIRender": true,
+  "keepRenderingAfterComplete": false
+}

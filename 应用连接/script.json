@@ -1,0 +1,32 @@
+{
+  "name": "应用连接",
+  "entry": "index.tsx",
+  "icon": "link.circle.fill",
+  "color": "#0A84FF",
+  "version": "1.0.0",
+  "description": "应用连接：以分类卡片管理 Scripting 原生能力授权，并作为交互式 Assistant Tool 供内置智能体调用。",
+  "author": {
+    "name": "TomCatXue",
+    "homepage": "https://github.com/TomCatXue",
+    "email": null
+  },
+  "contributors": [],
+  "localizedNames": {
+    "zh": "应用连接",
+    "zh-Hans": "应用连接",
+    "en": "App Connections"
+  },
+  "localizedDescriptions": {
+    "zh": "以已连接/可连接分类页管理日历、提醒事项、位置、健康等 Scripting 原生能力，并可作为交互式工具供内置智能体调用。",
+    "zh-Hans": "以已连接/可连接分类页管理日历、提醒事项、位置、健康等 Scripting 原生能力，并可作为交互式工具供内置智能体调用。",
+    "en": "Manage native Scripting capabilities such as Calendar, Reminders, Location and Health in a connected/available app-connections page, also exposed as an interactive Assistant Tool."
+  },
+  "permissions": null,
+  "intentInputTypes": [],
+  "runInApp": true,
+  "remoteResource": {
+    "url": "https://github.com/TomCatXue/Scripting/tree/main/应用连接",
+    "autoUpdateInterval": 86400,
+    "hash": ""
+  }
+}
