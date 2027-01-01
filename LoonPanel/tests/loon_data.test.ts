@@ -175,7 +175,11 @@ async function testRequestStatsFallback(): Promise<void> {
   setMockFetch(async (_url: string, init: any) => {
     const body = JSON.parse(init.body);
     if (body.params.name === "loon_status") {
-      return jsonRpcResponse({ flowMode: "rule", connections: { total: 2 } });
+      return jsonRpcResponse({
+        flowMode: "rule",
+        totalBytes: 0,
+        connections: { total: 2 },
+      });
     }
     if (body.params.name === "loon_request_stats") {
       return jsonRpcResponse({

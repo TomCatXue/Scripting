@@ -630,14 +630,18 @@ async function fetchLoonStatusWithTraffic(
 ): Promise<LoonPanelData> {
   const raw = await callMcpTool("loon_status", {}, config)
   const status = parseLoonStatus(raw)
-  if (status.hasTrafficData) return status
+  if (status.uploadBytes !== undefined && status.downloadBytes !== undefined) {
+    return status
+  }
 
   // 某些 Loon 版本只在请求记录统计里返回上下行；仅作为
   // loon_status 缺少流量字段时的兼容兜底，不改变默认口径。
   try {
     const statsRaw = await callMcpTool("loon_request_stats", {}, config)
     const stats = parseLoonStatus(statsRaw)
-    if (!stats.hasTrafficData) return status
+    if (stats.uploadBytes === undefined && stats.downloadBytes === undefined) {
+      return status
+    }
     return {
       ...status,
       ...(stats.uploadBytes !== undefined ? { uploadBytes: stats.uploadBytes } : {}),

@@ -7,7 +7,7 @@
     "autoUpdateInterval": 86400,
     "hash": ""
   },
-  "iconImage": "https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Loon.png",
+  "iconImage": "https://raw.githubusercontent.com/TomCatXue/Scripting/main/LoonPanel/assets/loon.png",
   "permissions": null,
   "localizedNames": {
     "en": "Loon Traffic Monitor",

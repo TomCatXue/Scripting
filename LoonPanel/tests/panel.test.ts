@@ -9,10 +9,10 @@ const read = (name: string) =>
 
 function testSettingsAndPreview(): void {
   const index = read("index.tsx");
+  assert.ok(index.includes("PreviewCard"), "设置页提供内嵌预览卡片");
   assert.ok(index.includes("Widget.preview"), "设置页提供组件预览");
-  assert.ok(index.includes('preview("systemSmall")'), "支持小号预览");
-  assert.ok(index.includes('preview("systemMedium")'), "支持中号预览");
-  assert.ok(index.includes('preview("systemLarge")'), "支持大号预览");
+  assert.ok(index.includes("LoonSmallCard") && index.includes("LoonMediumCard") && index.includes("LoonLargeCard"), "内嵌预览复用真实卡片");
+  assert.ok(index.includes('pickerStyle="segmented"'), "预览支持三尺寸切换");
   assert.ok(index.includes("节点与纯净度"), "设置页展示节点与纯净度");
   assert.ok(index.includes("PREVIEW_GUARD_KEY"), "设置页写入预览保护标记");
   const widget = read("widget.tsx");
@@ -26,12 +26,15 @@ function testTrafficNodeAndIcon(): void {
   assert.ok(cards.includes("IpStrip"), "组件展示出口 IP 与纯净度");
   assert.ok(cards.includes("本次下行") && cards.includes("本次上行"), "展示上下行");
   assert.ok(cards.includes('label="下行"') && cards.includes('label="上行"'), "小号也同时突出上下行");
+  assert.ok(cards.includes('alignment="center"'), "统计单元格居中");
+  assert.ok(!cards.includes("function Footer"), "底部不再展示模式与运行时");
   const data = read("loon_data.ts");
   assert.ok(data.includes("loon_request_stats"), "loon_status 无流量时兼容请求统计");
   assert.ok(data.includes("fetchLoonSnapshot"), "组件组合状态与节点检测数据");
   const icon = read("icon.ts");
   assert.ok(icon.length > 5000, "Loon Base64 图标已内嵌");
   assert.ok(!icon.includes("__LOON_ICON_B64__"), "图标占位符已替换");
+  assert.ok(fs.existsSync(path.resolve(__dirname, "../assets/loon.png")), "透明 Loon PNG 资源存在");
 }
 
 function testIpReference(): void {
