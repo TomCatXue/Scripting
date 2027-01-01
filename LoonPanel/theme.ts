@@ -16,24 +16,6 @@ export const THEME = {
   surface: { light: "#FFFFFF", dark: "#1C1C1E" } as any,
   pageBg: { light: "#F1F1F5", dark: "#000000" } as any,
   separator: { light: "rgba(0,0,0,0.07)", dark: "rgba(255,255,255,0.09)" } as any,
-  bg: {
-    light: {
-      gradient: [
-        { color: "#F8FAFD", location: 0 },
-        { color: "#EDF2F8", location: 1 },
-      ],
-      startPoint: { x: 0.5, y: 0 },
-      endPoint: { x: 0.5, y: 1 },
-    },
-    dark: {
-      gradient: [
-        { color: "#151D30", location: 0 },
-        { color: "#080B12", location: 1 },
-      ],
-      startPoint: { x: 0.5, y: 0 },
-      endPoint: { x: 0.5, y: 1 },
-    },
-  } as any,
 }
 
 export const HIG_FONT = {

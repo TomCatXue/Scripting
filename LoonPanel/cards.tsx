@@ -31,13 +31,7 @@ function LoonMark({ size = 15 }: { size?: number }) {
       />
     )
   }
-  return (
-    <Image
-      systemName="paperplane.fill"
-      font={size}
-      foregroundStyle={THEME.blue}
-    />
-  )
+  return <Image systemName="paperplane.fill" font={size} foregroundStyle={THEME.blue} />
 }
 
 function EmptyStateCard({ data }: { data: LoonPanelData }) {
@@ -47,12 +41,12 @@ function EmptyStateCard({ data }: { data: LoonPanelData }) {
       spacing={7}
       padding={{ top: 14, bottom: 12, leading: 16, trailing: 16 }}
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
-      widgetBackground={THEME.bg}
+      widgetBackground={THEME.cardBg}
     >
       <HStack spacing={6} alignment="center">
         <LoonMark size={16} />
         <Text font={HIG_FONT.smallTitle} fontWeight="bold" foregroundStyle={THEME.text}>
-          Loon 流量
+          Loon
         </Text>
       </HStack>
       <Text font={HIG_FONT.body} foregroundStyle={THEME.text} lineLimit={3}>
@@ -75,48 +69,32 @@ function Header({
   const connected = data.connected !== false && data.configured
   return (
     <HStack alignment="center" spacing={compact ? 5 : 6}>
-      <LoonMark size={compact ? 14 : 16} />
-      <Text
-        font={compact ? HIG_FONT.smallTitle : HIG_FONT.title}
-        fontWeight="bold"
-        foregroundStyle={THEME.text}
-      >
-        {compact ? "Loon" : "Loon 流量"}
+      <LoonMark size={compact ? 14 : 15} />
+      <Text font={HIG_FONT.smallTitle} fontWeight="bold" foregroundStyle={THEME.text}>
+        Loon
       </Text>
       <HStack spacing={3} alignment="center">
         <Circle
           fill={(connected ? THEME.green : THEME.dim) as any}
           frame={{ width: 5.5, height: 5.5 }}
         />
-        <Text
-          font={HIG_FONT.caption}
-          foregroundStyle={THEME.dim}
-          lineLimit={1}
-        >
+        <Text font={HIG_FONT.caption} foregroundStyle={THEME.dim} lineLimit={1}>
           {flowModeText(data.flowMode)}
         </Text>
       </HStack>
       <Spacer />
       {data.errorText ? (
-        <Text
-          font={HIG_FONT.caption}
-          foregroundStyle={THEME.orange}
-          lineLimit={1}
-        >
+        <Text font={HIG_FONT.caption} foregroundStyle={THEME.orange} lineLimit={1}>
           {data.stale ? "缓存" : "失败"}
         </Text>
       ) : null}
       {compact ? null : (
-        <Text font={HIG_FONT.caption} foregroundStyle={THEME.dim} lineLimit={1}>
+        <Text font={HIG_FONT.subhead} foregroundStyle={THEME.dim} lineLimit={1}>
           {`更新 ${formatTime(data.updatedAt)}`}
         </Text>
       )}
       <Button intent={RefreshLoonPanelIntent(undefined)} buttonStyle="plain">
-        <Image
-          systemName="arrow.clockwise"
-          font={HIG_FONT.body}
-          foregroundStyle={THEME.blue}
-        />
+        <Image systemName="arrow.clockwise" font={HIG_FONT.body} foregroundStyle={THEME.blue} />
       </Button>
     </HStack>
   )
@@ -141,90 +119,79 @@ function nodeLocation(data: LoonPanelData): string {
   return location || data.vpnLocation || "--"
 }
 
-function IpStrip({
-  data,
-  compact = false,
-}: {
-  data: LoonPanelData
-  compact?: boolean
-}) {
+function IpStrip({ data, compact = false }: { data: LoonPanelData; compact?: boolean }) {
   const info = data.ipInfo
   const purity = info?.purityValue
   const location = nodeLocation(data)
   return (
-    <VStack
-      alignment="leading"
-      spacing={0}
-      padding={{ horizontal: compact ? 7 : 9, vertical: compact ? 3 : 4 }}
-      frame={{ maxWidth: "infinity" }}
-      background={{
-        style: THEME.fill,
-        shape: { type: "rect", cornerRadius: 9, style: "continuous" },
-      }}
-    >
-      <HStack spacing={4} alignment="center" frame={{ maxWidth: "infinity" }}>
-        <Image
-          systemName="mappin.and.ellipse"
-          font={HIG_FONT.caption}
-          foregroundStyle={purityPaint(info?.riskValue)}
-        />
+    <HStack spacing={4} alignment="center" frame={{ maxWidth: "infinity" }}>
+      <Image
+        systemName="mappin.and.ellipse"
+        font={HIG_FONT.caption}
+        foregroundStyle={purityPaint(info?.riskValue)}
+      />
+      <Text
+        font={HIG_FONT.caption}
+        fontWeight="semibold"
+        foregroundStyle={THEME.text}
+        lineLimit={1}
+        monospacedDigit
+        allowsTightening={true}
+        minScaleFactor={0.65}
+      >
+        {nodeIp(data)}
+      </Text>
+      {!compact && location !== "--" ? (
         <Text
           font={HIG_FONT.caption}
-          fontWeight="semibold"
-          foregroundStyle={THEME.text}
+          foregroundStyle={THEME.dim}
           lineLimit={1}
-          monospacedDigit
           allowsTightening={true}
           minScaleFactor={0.65}
         >
-          {nodeIp(data)}
+          {location}
         </Text>
-        {!compact && location !== "--" ? (
-          <Text
-            font={HIG_FONT.caption}
-            foregroundStyle={THEME.dim}
-            lineLimit={1}
-            allowsTightening={true}
-            minScaleFactor={0.65}
-          >
-            {location}
-          </Text>
-        ) : null}
-        <Spacer />
-        <Text
-          font={HIG_FONT.caption}
-          fontWeight="semibold"
-          foregroundStyle={purityPaint(info?.riskValue)}
-          lineLimit={1}
-        >
-          {purity === undefined ? "纯净度 --" : `纯净度 ${purity}%`}
-        </Text>
-      </HStack>
-    </VStack>
+      ) : null}
+      <Spacer />
+      <Text
+        font={HIG_FONT.caption}
+        fontWeight="semibold"
+        foregroundStyle={purityPaint(info?.riskValue)}
+        lineLimit={1}
+      >
+        {purity === undefined ? "纯净度 --" : `纯净度 ${purity}%`}
+      </Text>
+    </HStack>
   )
 }
 
 function Metric({
   label,
   value,
+  icon,
   accent,
   compact = false,
 }: {
   label: string
   value: string
+  icon: string
   accent: any
   compact?: boolean
 }) {
   return (
     <VStack alignment="leading" spacing={compact ? 2 : 3} frame={{ maxWidth: "infinity" }}>
       <HStack spacing={4} alignment="center">
-        <Circle fill={accent} frame={{ width: 6, height: 6 }} />
+        <Image
+          systemName={icon}
+          font={compact ? HIG_FONT.smallTitle : HIG_FONT.smallTitle}
+          foregroundStyle={accent}
+        />
         <Text font={compact ? HIG_FONT.caption : HIG_FONT.body} foregroundStyle={THEME.muted}>
           {label}
         </Text>
       </HStack>
       <Text
-        font={compact ? 22 : 28}
+        font={compact ? 22 : HIG_FONT.statLarge}
         fontWeight="bold"
         foregroundStyle={THEME.text}
         monospacedDigit
@@ -239,23 +206,28 @@ function Metric({
 }
 
 function Stat({
+  icon,
   label,
   value,
 }: {
+  icon: string
   label: string
   value: string
 }) {
   return (
-    <VStack alignment="center" spacing={2} frame={{ maxWidth: "infinity", alignment: "center" }}>
-      <Text
-        font={HIG_FONT.caption}
-        foregroundStyle={THEME.dim}
-        lineLimit={1}
-        minScaleFactor={0.7}
-        frame={{ maxWidth: "infinity", alignment: "center" }}
-      >
-        {label}
-      </Text>
+    <VStack alignment="center" spacing={3} frame={{ maxWidth: "infinity", alignment: "center" }}>
+      <HStack spacing={3} alignment="center">
+        <Image systemName={icon} font={HIG_FONT.caption} foregroundStyle={THEME.blue} />
+        <Text
+          font={HIG_FONT.caption}
+          foregroundStyle={THEME.dim}
+          lineLimit={1}
+          allowsTightening={true}
+          minScaleFactor={0.7}
+        >
+          {label}
+        </Text>
+      </HStack>
       <Text
         font={HIG_FONT.statMedium}
         fontWeight="bold"
@@ -292,22 +264,37 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   )
 }
 
+function StatsRow({ data }: { data: LoonPanelData }) {
+  return (
+    <HStack alignment="top" spacing={6} frame={{ maxWidth: "infinity" }}>
+      <Stat icon="globe" label="会话总量" value={formatBytes(data.totalBytes)} />
+      <Stat icon="arrow.triangle.branch" label="代理流量" value={formatBytes(data.proxyBytes)} />
+      <Stat icon="arrow.left.arrow.right" label="直连流量" value={formatBytes(data.directBytes)} />
+      <Stat
+        icon="link"
+        label="连接数"
+        value={data.connections.total !== undefined ? String(data.connections.total) : "--"}
+      />
+    </HStack>
+  )
+}
+
 export function LoonSmallCard({ data }: { data: LoonPanelData }) {
   if (!data.configured) return <EmptyStateCard data={data} />
-
   return (
     <VStack
       alignment="leading"
-      spacing={4}
-      padding={{ top: 11, bottom: 9, leading: 14, trailing: 14 }}
+      spacing={5}
+      padding={{ top: 12, bottom: 10, leading: 14, trailing: 14 }}
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
-      widgetBackground={THEME.bg}
+      widgetBackground={THEME.cardBg}
     >
       <Header data={data} compact />
       <HStack alignment="center" spacing={0} frame={{ maxWidth: "infinity" }}>
         <Metric
           label="下行"
           value={formatBytes(data.downloadBytes)}
+          icon="arrow.down.circle.fill"
           accent={THEME.green}
           compact
         />
@@ -315,6 +302,7 @@ export function LoonSmallCard({ data }: { data: LoonPanelData }) {
           <Metric
             label="上行"
             value={formatBytes(data.uploadBytes)}
+            icon="arrow.up.circle.fill"
             accent={THEME.orange}
             compact
           />
@@ -326,9 +314,7 @@ export function LoonSmallCard({ data }: { data: LoonPanelData }) {
         </Text>
         <Spacer />
         <Text font={HIG_FONT.caption} foregroundStyle={THEME.dim} lineLimit={1}>
-          {data.connections.total !== undefined
-            ? `${data.connections.total} 连接`
-            : "本次会话"}
+          {data.connections.total !== undefined ? `${data.connections.total} 连接` : "本次会话"}
         </Text>
       </HStack>
       <IpStrip data={data} compact />
@@ -338,14 +324,13 @@ export function LoonSmallCard({ data }: { data: LoonPanelData }) {
 
 export function LoonMediumCard({ data }: { data: LoonPanelData }) {
   if (!data.configured) return <EmptyStateCard data={data} />
-
   return (
     <VStack
       alignment="leading"
-      spacing={5}
-      padding={{ top: 10, bottom: 8, leading: 16, trailing: 16 }}
+      spacing={7}
+      padding={{ top: 12, bottom: 10, leading: 16, trailing: 16 }}
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
-      widgetBackground={THEME.bg}
+      widgetBackground={THEME.cardBg}
     >
       <Header data={data} />
 
@@ -353,32 +338,25 @@ export function LoonMediumCard({ data }: { data: LoonPanelData }) {
         <Metric
           label="本次下行"
           value={formatBytes(data.downloadBytes)}
+          icon="arrow.down.circle.fill"
           accent={THEME.green}
         />
         <RoundedRectangle
           cornerRadius={1}
           fill={THEME.borderSolid as any}
-          frame={{ width: 1, height: 34 }}
+          frame={{ width: 1, height: 38 }}
         />
         <VStack padding={{ leading: 14 }} frame={{ maxWidth: "infinity" }}>
           <Metric
             label="本次上行"
             value={formatBytes(data.uploadBytes)}
+            icon="arrow.up.circle.fill"
             accent={THEME.orange}
           />
         </VStack>
       </HStack>
 
-      <HStack alignment="top" spacing={6} frame={{ maxWidth: "infinity" }}>
-        <Stat label="会话总量" value={formatBytes(data.totalBytes)} />
-        <Stat label="代理流量" value={formatBytes(data.proxyBytes)} />
-        <Stat label="直连流量" value={formatBytes(data.directBytes)} />
-        <Stat
-          label="连接数"
-          value={data.connections.total !== undefined ? String(data.connections.total) : "--"}
-        />
-      </HStack>
-
+      <StatsRow data={data} />
       <IpStrip data={data} />
     </VStack>
   )
@@ -386,14 +364,13 @@ export function LoonMediumCard({ data }: { data: LoonPanelData }) {
 
 export function LoonLargeCard({ data }: { data: LoonPanelData }) {
   if (!data.configured) return <EmptyStateCard data={data} />
-
   return (
     <VStack
       alignment="leading"
       spacing={9}
       padding={{ top: 14, bottom: 12, leading: 18, trailing: 18 }}
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
-      widgetBackground={THEME.bg}
+      widgetBackground={THEME.cardBg}
     >
       <Header data={data} />
 
@@ -401,6 +378,7 @@ export function LoonLargeCard({ data }: { data: LoonPanelData }) {
         <Metric
           label="本次下行"
           value={formatBytes(data.downloadBytes)}
+          icon="arrow.down.circle.fill"
           accent={THEME.green}
         />
         <RoundedRectangle
@@ -412,23 +390,17 @@ export function LoonLargeCard({ data }: { data: LoonPanelData }) {
           <Metric
             label="本次上行"
             value={formatBytes(data.uploadBytes)}
+            icon="arrow.up.circle.fill"
             accent={THEME.orange}
           />
         </VStack>
       </HStack>
 
-      <HStack alignment="top" spacing={8} frame={{ maxWidth: "infinity" }}>
-        <Stat label="会话总量" value={formatBytes(data.totalBytes)} />
-        <Stat label="代理流量" value={formatBytes(data.proxyBytes)} />
-        <Stat label="直连流量" value={formatBytes(data.directBytes)} />
-        <Stat
-          label="连接数"
-          value={data.connections.total !== undefined ? String(data.connections.total) : "--"}
-        />
-      </HStack>
+      <StatsRow data={data} />
 
       <VStack alignment="leading" spacing={5} frame={{ maxWidth: "infinity" }}>
         <InfoRow label="Loon 配置" value={data.activeProfile || "--"} />
+        <InfoRow label="全局策略" value={data.globalPolicy || "--"} />
       </VStack>
 
       <IpStrip data={data} />
