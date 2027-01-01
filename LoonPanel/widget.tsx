@@ -3,7 +3,7 @@
 import { Script, Text, VStack, Widget } from "scripting"
 import { LoonLargeCard, LoonMediumCard, LoonSmallCard } from "./cards"
 import {
-  fetchLoonData,
+  fetchLoonSnapshot,
   getLoonData,
   hasLoonConfig,
   withTimeout,
@@ -13,6 +13,20 @@ import { THEME, HIG_FONT } from "./theme"
 
 const RELOAD_MS = 15 * 60 * 1000
 const REFRESH_TIMEOUT_MS = 3000
+const PREVIEW_GUARD_KEY = "loon_panel_preview_guard_v1"
+const PREVIEW_GUARD_TTL_MS = 10 * 60 * 1000
+
+function isPreviewSession(): boolean {
+  try {
+    const raw =
+      Storage.get<any>(PREVIEW_GUARD_KEY, { shared: true }) ??
+      Storage.get<any>(PREVIEW_GUARD_KEY)
+    const at = Number(raw?.at)
+    return Number.isFinite(at) && Date.now() - at <= PREVIEW_GUARD_TTL_MS
+  } catch {
+    return false
+  }
+}
 
 function fallbackView(data: LoonPanelData) {
   return (
@@ -40,6 +54,7 @@ function view(data: LoonPanelData) {
 }
 
 async function main() {
+  const previewing = isPreviewSession()
   const configured = hasLoonConfig()
   const cached = getLoonData()
   let data: LoonPanelData
@@ -51,7 +66,7 @@ async function main() {
       errorText: "请先在设置页填写 Loon MCP 授权 Key",
     }
   } else {
-    const fresh = await withTimeout(fetchLoonData(true), REFRESH_TIMEOUT_MS)
+    const fresh = await withTimeout(fetchLoonSnapshot(true), REFRESH_TIMEOUT_MS)
     if (fresh) {
       data = fresh
     } else if (cached.configured) {
@@ -83,10 +98,10 @@ async function main() {
       date: new Date(Date.now() + RELOAD_MS),
     },
   })
-  Script.exit()
+  if (!previewing) Script.exit()
 }
 
 main().catch((error) => {
   console.log("[LoonPanel] widget failed:", String(error))
-  Script.exit()
+  if (!isPreviewSession()) Script.exit()
 })

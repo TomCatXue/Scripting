@@ -2,6 +2,12 @@
 /// <reference path="./global.d.ts" />
 import { fetch } from "scripting"
 import { formatTime } from "./theme"
+import {
+  clearIpCache,
+  fetchIPInfoData,
+  getCachedIpInfo,
+  type LoonIpInfo,
+} from "./ip_data"
 
 export const DEFAULT_MCP_ENDPOINT = "http://127.0.0.1:9270/mcp"
 export const MCP_ENDPOINT_KEY = "loon_panel_mcp_endpoint_v1"
@@ -35,6 +41,11 @@ export type LoonPanelData = {
   activeProfile?: string
   globalPolicy?: string
   version?: string
+  vpnIp?: string
+  vpnLocation?: string
+  nodeName?: string
+  trafficSource?: "status" | "requestStats" | "none"
+  ipInfo?: LoonIpInfo
   updatedAt: number
   hasTrafficData: boolean
   stale?: boolean
@@ -251,11 +262,16 @@ export function parseLoonStatus(raw: any): LoonPanelData {
 
   const trafficObjects = [
     root.traffic,
+    root.traffic?.bytes,
     root.trafficStats,
+    root.trafficStats?.bytes,
     root.payloadTraffic,
+    root.payloadTraffic?.bytes,
     root.payload,
+    root.payload?.bytes,
     root.stats?.traffic,
     root.stats?.trafficStats,
+    root.stats?.bytes,
     root.stats,
     root.session?.traffic,
     root.session?.trafficStats,
@@ -266,25 +282,37 @@ export function parseLoonStatus(raw: any): LoonPanelData {
 
   const uploadBytes = pickNumber(trafficObjects, [
     "uploadBytes",
+    "uploadedBytes",
+    "bytesUploaded",
+    "uploaded",
     "upload",
     "uploadTrafficBytes",
     "sentBytes",
+    "bytesSent",
     "txBytes",
+    "tx",
   ])
   const downloadBytes = pickNumber(trafficObjects, [
     "downloadBytes",
+    "downloadedBytes",
+    "bytesDownloaded",
+    "downloaded",
     "download",
     "downloadTrafficBytes",
     "receivedBytes",
+    "bytesReceived",
     "rxBytes",
+    "rx",
   ])
   const directBytes = pickNumber(trafficObjects, [
     "directBytes",
+    "bytesDirect",
     "direct",
     "directTrafficBytes",
   ])
   const proxyBytes = pickNumber(trafficObjects, [
     "proxyBytes",
+    "bytesProxy",
     "proxy",
     "proxyTrafficBytes",
   ])
@@ -361,8 +389,34 @@ export function parseLoonStatus(raw: any): LoonPanelData {
     ...(pickLabel([root], ["appVersion", "version", "build"])
       ? { version: pickLabel([root], ["appVersion", "version", "build"]) }
       : {}),
+    ...(pickLabel([root], ["vpnIp", "externalIp", "publicIp", "ipAddress"])
+      ? {
+          vpnIp: pickLabel([root], [
+            "vpnIp",
+            "externalIp",
+            "publicIp",
+            "ipAddress",
+          ]),
+        }
+      : {}),
+    ...(pickLabel([root], ["vpnLocation", "location", "region"])
+      ? {
+          vpnLocation: pickLabel([root], ["vpnLocation", "location", "region"]),
+        }
+      : {}),
+    ...(pickLabel([root], ["nodeName", "node", "selectedPolicy", "currentNode"])
+      ? {
+          nodeName: pickLabel([root], [
+            "nodeName",
+            "node",
+            "selectedPolicy",
+            "currentNode",
+          ]),
+        }
+      : {}),
     updatedAt: Date.now(),
     hasTrafficData,
+    trafficSource: hasTrafficData ? "status" : "none",
   }
 }
 
@@ -555,6 +609,9 @@ export function getLoonData(): LoonPanelData {
     ...DEFAULT_LOON_DATA,
     ...data,
     connections: isRecord(data.connections) ? { ...data.connections } : {},
+    ...(data.ipInfo || getCachedIpInfo()
+      ? { ipInfo: data.ipInfo || getCachedIpInfo() || undefined }
+      : {}),
     configured: data.configured ?? true,
     updatedAt: numberValue(data.updatedAt) ?? 0,
   }
@@ -568,8 +625,44 @@ function saveLoonData(data: LoonPanelData): void {
   writeStorage(LOON_CACHE_KEY, envelope)
 }
 
+async function fetchLoonStatusWithTraffic(
+  config: LoonMcpConfig
+): Promise<LoonPanelData> {
+  const raw = await callMcpTool("loon_status", {}, config)
+  const status = parseLoonStatus(raw)
+  if (status.hasTrafficData) return status
+
+  // 某些 Loon 版本只在请求记录统计里返回上下行；仅作为
+  // loon_status 缺少流量字段时的兼容兜底，不改变默认口径。
+  try {
+    const statsRaw = await callMcpTool("loon_request_stats", {}, config)
+    const stats = parseLoonStatus(statsRaw)
+    if (!stats.hasTrafficData) return status
+    return {
+      ...status,
+      ...(stats.uploadBytes !== undefined ? { uploadBytes: stats.uploadBytes } : {}),
+      ...(stats.downloadBytes !== undefined ? { downloadBytes: stats.downloadBytes } : {}),
+      ...(stats.totalBytes !== undefined ? { totalBytes: stats.totalBytes } : {}),
+      ...(stats.directBytes !== undefined ? { directBytes: stats.directBytes } : {}),
+      ...(stats.proxyBytes !== undefined ? { proxyBytes: stats.proxyBytes } : {}),
+      connections: {
+        ...status.connections,
+        ...(stats.connections.total !== undefined ? { total: stats.connections.total } : {}),
+        ...(stats.connections.direct !== undefined ? { direct: stats.connections.direct } : {}),
+        ...(stats.connections.proxy !== undefined ? { proxy: stats.connections.proxy } : {}),
+        ...(stats.connections.reject !== undefined ? { reject: stats.connections.reject } : {}),
+      },
+      hasTrafficData: true,
+      trafficSource: "requestStats",
+    }
+  } catch {
+    return status
+  }
+}
+
 export function clearLoonCache(): void {
   removeStorage(LOON_CACHE_KEY)
+  clearIpCache()
 }
 
 export async function fetchLoonData(forceRefresh = false): Promise<LoonPanelData> {
@@ -596,8 +689,7 @@ export async function fetchLoonData(forceRefresh = false): Promise<LoonPanelData
   }
 
   try {
-    const raw = await callMcpTool("loon_status", {}, config)
-    const parsed = parseLoonStatus(raw)
+    const parsed = await fetchLoonStatusWithTraffic(config)
     const data: LoonPanelData = {
       ...parsed,
       configured: true,
@@ -630,13 +722,36 @@ export async function refreshLoonData(): Promise<LoonPanelData> {
   return fetchLoonData(true)
 }
 
+export async function fetchLoonSnapshot(
+  forceRefresh = false
+): Promise<LoonPanelData> {
+  const status = await fetchLoonData(forceRefresh)
+  const cachedIp = status.ipInfo || getCachedIpInfo() || undefined
+  let ipInfo = cachedIp
+  if (forceRefresh || !cachedIp || (cachedIp.updatedAt && Date.now() - cachedIp.updatedAt > 5 * 60 * 1000)) {
+    const fetched = await withTimeout(
+      fetchIPInfoData({
+        force: forceRefresh,
+        vpnConnected: status.connected === true ? true : undefined,
+        timeout: 2,
+      }),
+      1300
+    )
+    if (fetched) ipInfo = fetched
+  }
+  return ipInfo ? { ...status, ipInfo } : status
+}
+
+export async function refreshLoonSnapshot(): Promise<LoonPanelData> {
+  return fetchLoonSnapshot(true)
+}
+
 export async function testMcpConnection(
   endpoint: string,
   token: string
 ): Promise<{ ok: boolean; data?: LoonPanelData; message: string }> {
   try {
-    const raw = await callMcpTool("loon_status", {}, { endpoint, token })
-    const data = parseLoonStatus(raw)
+    const data = await fetchLoonStatusWithTraffic({ endpoint, token })
     const traffic = data.hasTrafficData
       ? `下行 ${formatBytes(data.downloadBytes)} · 上行 ${formatBytes(data.uploadBytes)}`
       : "当前版本未返回流量字段"

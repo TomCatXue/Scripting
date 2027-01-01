@@ -86,6 +86,24 @@ function testParseFlatZeroStatus(): void {
   assert.equal(parsed.hasTrafficData, true);
 }
 
+function testParseAlternateTrafficNames(): void {
+  const parsed = data.parseLoonStatus({
+    flowMode: "rule",
+    payloadTraffic: {
+      uploadedBytes: 12,
+      downloadedBytes: 34,
+      bytesTotal: 46,
+      bytesDirect: 20,
+      bytesProxy: 26,
+    },
+  });
+  assert.equal(parsed.uploadBytes, 12);
+  assert.equal(parsed.downloadBytes, 34);
+  assert.equal(parsed.totalBytes, 46);
+  assert.equal(parsed.directBytes, 20);
+  assert.equal(parsed.proxyBytes, 26);
+}
+
 async function testMcpRequestAndSse(): Promise<void> {
   resetGlobals();
   data.saveMcpConfig("http://127.0.0.1:9270/mcp", "secret-key");
@@ -151,6 +169,29 @@ async function testMissingConfig(): Promise<void> {
   assert.ok(result.errorText?.includes("授权 Key"))
 }
 
+async function testRequestStatsFallback(): Promise<void> {
+  resetGlobals();
+  data.saveMcpConfig("http://127.0.0.1:9270/mcp", "secret-key");
+  setMockFetch(async (_url: string, init: any) => {
+    const body = JSON.parse(init.body);
+    if (body.params.name === "loon_status") {
+      return jsonRpcResponse({ flowMode: "rule", connections: { total: 2 } });
+    }
+    if (body.params.name === "loon_request_stats") {
+      return jsonRpcResponse({
+        uploadBytes: 123,
+        downloadBytes: 456,
+        totalBytes: 579,
+      });
+    }
+    throw new Error(`Unexpected tool: ${body.params.name}`);
+  });
+  const result = await data.fetchLoonData(true);
+  assert.equal(result.uploadBytes, 123);
+  assert.equal(result.downloadBytes, 456);
+  assert.equal(result.trafficSource, "requestStats");
+}
+
 async function testConnectionOverride(): Promise<void> {
   resetGlobals();
   setMockFetch(async (url: string, init: any) => {
@@ -177,6 +218,7 @@ function testNoPluginDependency(): void {
     "../cards.tsx",
     "../index.tsx",
     "../app_intents.tsx",
+    "../ip_data.ts",
   ];
   for (const file of files) {
     const source = fs.readFileSync(path.resolve(__dirname, file), "utf-8");
@@ -200,9 +242,11 @@ const tests: [string, () => Promise<void> | void][] = [
   ["格式化与文案", testFormatters],
   ["嵌套 loon_status 解析", testParseNestedStatus],
   ["平铺零流量解析", testParseFlatZeroStatus],
+  ["备用流量字段名解析", testParseAlternateTrafficNames],
   ["MCP 请求与 SSE 响应", testMcpRequestAndSse],
   ["失败回退缓存", testStaleCacheFallback],
   ["未配置提示", testMissingConfig],
+  ["loon_request_stats 兜底流量", testRequestStatsFallback],
   ["测试连接使用临时配置", testConnectionOverride],
   ["不依赖 loon.box 与旧插件", testNoPluginDependency],
   ["空状态响应拒绝解析", testInvalidStatusThrows],

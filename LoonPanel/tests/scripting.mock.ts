@@ -45,3 +45,7 @@ export const Script = {
 };
 
 export const Widget = {};
+
+export const Device = {
+  networkInterfaces: () => ({}),
+};
