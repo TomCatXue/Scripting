@@ -216,7 +216,7 @@ function Stat({
 }) {
   return (
     <VStack alignment="center" spacing={3} frame={{ maxWidth: "infinity", alignment: "center" }}>
-      <HStack spacing={3} alignment="center">
+      <HStack spacing={3} alignment="center" frame={{ maxWidth: "infinity", alignment: "center" }}>
         <Image systemName={icon} font={HIG_FONT.caption} foregroundStyle={THEME.blue} />
         <Text
           font={HIG_FONT.caption}
@@ -266,7 +266,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 function StatsRow({ data }: { data: LoonPanelData }) {
   return (
-    <HStack alignment="top" spacing={6} frame={{ maxWidth: "infinity" }}>
+    <HStack alignment="center" spacing={6} frame={{ maxWidth: "infinity" }}>
       <Stat icon="globe" label="会话总量" value={formatBytes(data.totalBytes)} />
       <Stat icon="arrow.triangle.branch" label="代理流量" value={formatBytes(data.proxyBytes)} />
       <Stat icon="arrow.left.arrow.right" label="直连流量" value={formatBytes(data.directBytes)} />
@@ -308,11 +308,13 @@ export function LoonSmallCard({ data }: { data: LoonPanelData }) {
           />
         </VStack>
       </HStack>
-      <HStack spacing={6} alignment="center" frame={{ maxWidth: "infinity" }}>
+      <HStack spacing={6} alignment="center" frame={{ maxWidth: "infinity", alignment: "center" }}>
         <Text font={HIG_FONT.caption} foregroundStyle={THEME.dim} lineLimit={1}>
           {`总量 ${formatBytes(data.totalBytes)}`}
         </Text>
-        <Spacer />
+        <Text font={HIG_FONT.caption} foregroundStyle={THEME.dim}>
+          {"·"}
+        </Text>
         <Text font={HIG_FONT.caption} foregroundStyle={THEME.dim} lineLimit={1}>
           {data.connections.total !== undefined ? `${data.connections.total} 连接` : "本次会话"}
         </Text>
