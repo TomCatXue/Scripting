@@ -15,7 +15,6 @@ import {
   FuelPriceCard,
   GitHubMediumCard,
   GoldPriceCard,
-  LoonMediumCard,
   MediaNexusCard,
   VpnNodeCard,
   WaveformDashboardMediumCard,
@@ -31,7 +30,6 @@ import {
   getFuelData,
   getGitHubData,
   getGoldData,
-  getLoonData,
   getMediaNexusData,
   getVpnData,
   getWbDirectData,
@@ -40,7 +38,6 @@ import {
   hasCpampConfigured,
   hasDeepSeekConfigured,
   hasGitHubConfigured,
-  hasLoonConfigured,
   hasMediaConfigured,
   hasWbDirectConfigured,
   refreshAntigravityData,
@@ -50,7 +47,6 @@ import {
   refreshFuelData,
   refreshGitHubData,
   refreshGoldData,
-  refreshLoonData,
   refreshMediaData,
   refreshVpnData,
   refreshWbDirectData,
@@ -119,7 +115,6 @@ function pickDefaultService(): string {
       ["cpamp", hasCpampConfigured()],
       ["media", hasMediaConfigured()],
       ["github", hasGitHubConfigured()],
-      ["loon", hasLoonConfigured()],
     ]
     const hit = configured.find(([, ok]) => ok)
     if (hit) return hit[0]
@@ -250,6 +245,17 @@ export function getWidgetView(paramOverride?: string, familyOverride?: string) {
   else if (target.includes("fuel") || target.includes("oil") || target.includes("油价")) param = "fuel"
   else if (target.includes("gold") || target.includes("金价") || target.includes("黄金")) param = "gold"
 
+  if (param === "loon") {
+    return (
+      <EmptyStateCard
+        icon="arrow.up.right.square"
+        title="Loon 监控已拆分"
+        message="请改用独立脚本「Loon 流量监控」"
+        hint="删除当前组件，添加新脚本的小组件即可"
+      />
+    )
+  }
+
   // 1. 大型组件 (Large Widget): BENTO 模块化栅格
   if (family === "systemLarge") {
     return (
@@ -274,8 +280,6 @@ export function getWidgetView(paramOverride?: string, familyOverride?: string) {
         Storage.get<string>("dashboard_kit_submode_github") ||
         "repos"
       return <GitHubMediumCard data={getGitHubData()} submode={ghMode} />
-    } else if (mService === "loon") {
-      return <LoonMediumCard data={getLoonData()} />
     } else if (mService === "workbuddy") {
       // WorkBuddy 已合并为单一「官方直连」数据源
       const d = getWbDirectData()
@@ -454,12 +458,11 @@ export function getWidgetView(paramOverride?: string, familyOverride?: string) {
   // 3. 小型组件 (Small Widget)
   const sService = param || CONFIG.smallStyle || pickDefaultService()
 
-  // 参数**显式**要求了只有中号版式的看板（Loon / Media / GitHub）时，明确提示尺寸不符，
+  // 参数**显式**要求了只有中号版式的看板（Media / GitHub）时，明确提示尺寸不符，
   // 而不是静默回落到 DeepSeek 小卡 —— 后者会显示一张无关的「未配置」卡片，
   // 让用户误以为自己的订阅/账号没配置上。
   const explicitParam = Boolean((paramOverride || Widget.parameter || "").trim())
   const mediumOnly: Record<string, string> = {
-    loon: "Loon 监控",
     media: "Media Nexus",
     github: "GitHub 监控",
   }
@@ -516,16 +519,6 @@ const REFRESH_TIMEOUT_MS = 1500
 const PREVIEW_REFRESH_TIMEOUT_MS = 800
 
 /**
- * Loon 刷新在小组件里的独立预算。
- *
- * Loon 的刷新要等两条通道（本地插件虚拟域名 + 远端机场订阅），其中本地通道在
- * Loon 未运行/未装插件时会挂到自身超时。用通用的 1.5s 预算时它几乎必然被切断，
- * 于是缓存写不进去、卡片长期显示「尚未配置 Loon 订阅或 OpenAPI」——即使用户
- * 明明配好了订阅。这里给 Loon 单独放宽到 3s（仍远小于 iOS 出图上限）。
- */
-export const LOON_REFRESH_BUDGET_MS = 3000
-
-/**
  * 本文件是否真的在「小组件宿主」里成功渲染过。
  *
  * widget.tsx 是入口文件，但设置页会从它导入共享常量——一旦被当成普通模块
@@ -537,10 +530,6 @@ let presentedInWidgetHost = false
 
 async function refreshForWidget(p: string, timeoutMs: number): Promise<void> {
   const jobs: Promise<any>[] = []
-  // Loon 需要同时打「Loon 本地插件虚拟域名」和「远端机场订阅」两条通道，
-  // 本地通道不可达时要等它自己超时；沿用 1.5s 通用预算时刷新几乎必被切断，
-  // 缓存写不进去 → 卡片长期停在「尚未配置 Loon 订阅或 OpenAPI」。这里单独放宽。
-  let loonJob: Promise<any> | null = null
   if (p.includes("antigravity") || p === "ag" || p.includes("anti-gravity")) {
     jobs.push(refreshAntigravityData())
   } else if (p.includes("codex")) {
@@ -561,7 +550,7 @@ async function refreshForWidget(p: string, timeoutMs: number): Promise<void> {
   } else if (p.includes("github") || p === "gh") {
     jobs.push(refreshGitHubData())
   } else if (p.includes("loon")) {
-    loonJob = refreshLoonData()
+    // Loon 监控已拆为独立脚本；旧组件只显示迁移提示，不刷新其他数据源。
   } else if (p.includes("gold") || p.includes("黄金") || p.includes("金价")) {
     jobs.push(refreshGoldData())
   } else {
@@ -569,15 +558,13 @@ async function refreshForWidget(p: string, timeoutMs: number): Promise<void> {
     //
     // 旧实现固定刷新 gold/deepseek/fuel，而 getWidgetView 走的是
     // `CONFIG.*Style || pickDefaultService()`；两边算法不一致时会出现
-    // 「渲染 Loon、却去刷新 Gold/DeepSeek」——Loon 卡片永远读不到新数据，
-    // 缓存为空时就一直显示「尚未配置 Loon 订阅或 OpenAPI」（用户明明配了订阅）。
+    // 「渲染的看板与刷新的数据源不一致」。
     const isWide = Widget.family === "systemMedium" || Widget.family === "systemLarge"
     const auto = isWide
       ? CONFIG.mediumStyle || pickDefaultService()
       : CONFIG.smallStyle || pickDefaultService()
 
-    if (auto === "loon") jobs.push(refreshLoonData())
-    else if (auto === "github") jobs.push(refreshGitHubData())
+    if (auto === "github") jobs.push(refreshGitHubData())
     else if (auto === "media") jobs.push(refreshMediaData())
     else if (auto === "vpn") jobs.push(refreshVpnData())
     else if (auto === "gold") jobs.push(refreshGoldData())
@@ -593,9 +580,6 @@ async function refreshForWidget(p: string, timeoutMs: number): Promise<void> {
   }
 
   await Promise.all(jobs.map((job) => withTimeout(job, timeoutMs)))
-
-  // Loon 单独用更宽的预算（仍需有上限，避免拖住出图）
-  if (loonJob) await withTimeout(loonJob, Math.max(timeoutMs, LOON_REFRESH_BUDGET_MS))
 }
 
 async function main() {

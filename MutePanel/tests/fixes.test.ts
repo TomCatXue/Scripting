@@ -717,18 +717,13 @@ function testDataExistsSyncUsage(): void {
             dSrc.includes("FileManager.existsSync ? FileManager.existsSync(GITHUB_FILE_CACHE_PATH)"),
         "GitHub 缓存使用 existsSync 探测"
     );
-    assert.ok(
-        dSrc.includes("FileManager.existsSync(LOON_FILE_CACHE_PATH)") ||
-            dSrc.includes("FileManager.existsSync ? FileManager.existsSync(LOON_FILE_CACHE_PATH)"),
-        "Loon 缓存使用 existsSync 探测"
-    );
 }
 
 // ── 22. 中号卡片浅/深色适配：不得再写死纯白正文 ─────────────────────
-// 回归：GitHub / Loon 中号卡曾在浅色背景上写死 #FFFFFF，实机表现为「白字白底」
+// 回归：GitHub 中号卡曾在浅色背景上写死 #FFFFFF，实机表现为「白字白底」
 // 完全不可读。这里钉住「正文走 THEME 语义色」的实现。
 function testMediumCardsAdaptiveColors(): void {
-    for (const name of ["GitHubMediumCard", "LoonMediumCard"]) {
+    for (const name of ["GitHubMediumCard"]) {
         const body = functionBody(cardsSrc, name);
         assert.ok(
             !/foregroundStyle="#FFFFFF"/.test(body),
@@ -744,18 +739,6 @@ function testMediumCardsAdaptiveColors(): void {
         );
     }
 
-    // Loon 的分割线同样要跟随主题，不能是固定的白色半透明。
-    // 用「不透明」的 borderSolid：半透明色叠在卡片浅灰背景上，
-    // 同一条边会因背景不同而一边显白一边显灰。
-    const loon = functionBody(cardsSrc, "LoonMediumCard");
-    assert.ok(
-        loon.includes("THEME.borderSolid"),
-        "LoonMediumCard 分割线使用不透明 borderSolid，保证各边同色"
-    );
-    assert.ok(
-        !loon.includes("rgba(255,255,255,0.12)"),
-        "LoonMediumCard 不得写死白色分割线"
-    );
     // GitHub 的竖向分隔线同理：半透明边叠在浅灰卡片上会一边显白一边显灰
     const github = functionBody(cardsSrc, "GitHubMediumCard");
     assert.ok(
@@ -765,7 +748,7 @@ function testMediumCardsAdaptiveColors(): void {
 }
 
 // ── 30. 修饰符顺序：frame 必须在 widgetBackground 之前 ────────────────
-// 回归：Loon 卡片曾把 frame 写在 widgetBackground 之后，背景只铺满内容自然
+// 回归：卡片曾把 frame 写在 widgetBackground 之后，背景只铺满内容自然
 // 尺寸，四周多出的区域透出系统底色 —— 表现为「同一条边一侧白、两侧灰」。
 function testWidgetBackgroundCoversFullFrame(): void {
     const files: [string, string][] = [
@@ -906,13 +889,13 @@ function testWbAccountCountDisplayed(): void {
 }
 
 // ── 28. 监控类组件：未配置 / 首次失败时必须显示空状态 ────────────────
-// 回归：GitHub / Loon 曾直接展示内置示例数字，看起来像已经接入数据。
+// 回归：GitHub 曾直接展示内置示例数字，看起来像已经接入数据。
 function testMonitorEmptyStates(): void {
     assert.ok(
         cardsSrc.includes("export function EmptyStateCard"),
         "存在统一的空状态卡片组件"
     );
-    for (const name of ["GitHubMediumCard", "LoonMediumCard"]) {
+    for (const name of ["GitHubMediumCard"]) {
         const body = functionBody(cardsSrc, name);
         assert.ok(
             body.includes("data.configured === false") && body.includes("<EmptyStateCard"),
@@ -922,12 +905,12 @@ function testMonitorEmptyStates(): void {
     // 默认数据必须显式标记为「未配置」，否则空状态分支永远进不去
     assert.ok(
         /configured: false/.test(src("../types.ts")),
-        "默认 GitHub / Loon 数据需标记 configured: false"
+        "默认 GitHub 数据需标记 configured: false"
     );
     // 拉取成功要标记 configured: true，失败且无缓存要保留 false
     assert.ok(
-        (dataSrc.match(/configured: true/g) || []).length >= 2,
-        "GitHub 与 Loon 拉取成功时都要标记 configured: true"
+        (dataSrc.match(/configured: true/g) || []).length >= 1,
+        "GitHub 拉取成功时要标记 configured: true"
     );
 }
 

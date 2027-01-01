@@ -308,7 +308,6 @@ export const WIDGET_OPTIONS = [
   { id: "fuel", name: "今日油价", desc: "自适应油价行情（小号 Shell 高光 / 中号 4联卡片）", defaultFamily: "systemSmall" },
   { id: "gold", name: "黄金行情", desc: "上海黄金交易所 Au9999 与品牌金参考价", defaultFamily: "systemMedium" },
   { id: "github", name: "GitHub 监控", desc: "中号 GitHub 账号指标与热门仓库排行", defaultFamily: "systemMedium" },
-  { id: "loon", name: "Loon 监控", desc: "中号网络流量、策略组与运行状态", defaultFamily: "systemMedium" },
   { id: "bento", name: "BENTO大号看板", desc: "金价/DeepSeek/汇率/油价 可自定义聚合微应用栅格", defaultFamily: "systemLarge" },
 ]
 
@@ -477,77 +476,4 @@ export const DEFAULT_GITHUB: GitHubMonitorData = {
   // 内置数据只是「尚未拉取」时的占位，卡片据此显示空状态提示
   configured: false,
   errorText: "尚未配置 GitHub 账号",
-}
-
-// ── Loon 网络与流量监控数据模型 ───────────────────────────
-export interface LoonMonitorData {
-  serviceId: "loon"
-  uploadBytes: number
-  downloadBytes: number
-  totalBytes: number
-  remainingBytes: number
-  uploadText: string
-  downloadText: string
-  totalText: string
-  remainingText: string
-  resetDaysText: string
-  policyGroupCount: number
-  delayMs: number
-  delayText: string
-  runningMode: string
-  version: string
-  /**
-   * 是否真正拿到过订阅流量数据（upload / download / total）。
-   *
-   * 订阅未被 Loon 请求过时，插件返回 0；此时卡片应显示「待同步」而不是
-   * 把 0 当成真实用量，更不能回落到内置示例数字。
-   */
-  hasTrafficData?: boolean
-  vpnIp?: string
-  vpnLocation?: string
-  nodeName?: string
-  updatedAt: string
-  /**
-   * 是否已真正拿到过订阅 / OpenAPI 数据。未配置或首次拉取失败时为 false，
-   * 卡片据此显示空状态提示，而不是展示内置示例流量。
-   */
-  configured?: boolean
-  errorText?: string
-  /**
-   * 本次的流量数字是否为「沿用上次成功抓取的值」（订阅通道没带回数据时）。
-   * 卡片据此把失败压成一句话标签，同时照旧展示策略组/总额/到期等信息。
-   */
-  trafficStale?: boolean
-  /**
-   * 是否成功融合双通道数据（同时包含 Loon 插件运行状态与机场订阅流量）。
-   */
-  isFused?: boolean
-}
-
-export const DEFAULT_LOON: LoonMonitorData = {
-  serviceId: "loon",
-  // 全部为「未知」占位：绝不内置示例流量，否则未接通时会伪装成真实用量
-  uploadBytes: 0,
-  downloadBytes: 0,
-  totalBytes: 0,
-  remainingBytes: 0,
-  uploadText: "--",
-  downloadText: "--",
-  totalText: "--",
-  remainingText: "--",
-  resetDaysText: "待同步",
-  policyGroupCount: 0,
-  delayMs: 0,
-  delayText: "--",
-  runningMode: "--",
-  version: "--",
-  hasTrafficData: false,
-  vpnIp: "--",
-  vpnLocation: "未连接",
-  nodeName: "未连接",
-  updatedAt: new Date().toISOString(),
-  // 内置数据只是「尚未拉取」时的占位，卡片据此显示空状态提示
-  configured: false,
-  errorText: "尚未配置 Loon 订阅或 OpenAPI",
-  isFused: false,
 }

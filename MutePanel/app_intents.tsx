@@ -10,7 +10,6 @@ import {
   refreshFuelData,
   refreshGitHubData,
   refreshGoldData,
-  refreshLoonData,
   refreshVpnData,
   refreshWbDirectData,
 } from "./data"
@@ -18,7 +17,7 @@ import {
 /**
  * 刷新 Intent 的单项超时（毫秒）。
  *
- * 任一数据源不可达时（典型场景：Loon 未运行、http://loon.box 无响应），
+ * 任一数据源不可达时（典型场景：远端接口超时或本地服务未启动），
  * 它的 fetch 会长时间挂起。此前用裸 Promise.all 等全部完成，导致 finally
  * 里的 Widget.reloadAll() 迟迟不执行，用户看到的现象就是「点刷新没反应」。
  * 现在每个任务单独套超时，无论成功还是超时都会在限定时间内落到 reloadAll。
@@ -46,7 +45,6 @@ export const RefreshWidgetIntent = AppIntentManager.register({
         guard(refreshCpampData()),
         guard(refreshVpnData()),
         guard(refreshGitHubData()),
-        guard(refreshLoonData()),
         guard(refreshGoldData()),
         guard(refreshFuelData()),
       ])

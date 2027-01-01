@@ -21,7 +21,8 @@
 |     | 名称 | 功能 | 尺寸 · 特性 | 安装 / 订阅 |
 | :-: | :--- | :--- | :---: | :---: |
 | <img src="F50%20Widget/icons/icon.png" height="20" /> | **[F50 Widget](./F50%20Widget)** | ZTE F50 / U60 网络状态监控与三标签原生应用（状态 / 短信 / 设置）：双端口轮询、实时速率、流量进度条、UCS-2 / Base64 多模态短信收发与验证码提取 | `Small / Medium / Large` · 点击刷新 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/F50%20Widget)** / **[说明](./F50%20Widget/README.md)** |
-| <img src="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Loon.png" height="20" /> | **[MutePanel](./MutePanel)** | 哑巴面板（DashBoard-Kit 聚合看板套件）：模块化聚合看板，长按切换类型。涵盖 Media Nexus、AI 配额/用量求和（DeepSeek / WorkBuddy / Codex / Antigravity）、黄金行情、Loon 流量、2x2 Bento 栅格 | `Small / Medium / Large` · 静默刷新 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/MutePanel)** / **[说明](./MutePanel/README.md)** |
+| <img src="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Loon.png" height="20" /> | **[MutePanel](./MutePanel)** | 哑巴面板（DashBoard-Kit 聚合看板套件）：模块化聚合看板，长按切换类型。涵盖 Media Nexus、AI 配额/用量求和（DeepSeek / WorkBuddy / Codex / Antigravity）、黄金行情、2x2 Bento 栅格 | `Small / Medium / Large` · 静默刷新 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/MutePanel)** / **[说明](./MutePanel/README.md)** |
+| <img src="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Loon.png" height="20" /> | **[LoonPanel](./LoonPanel)** | Loon 流量监控：通过 Loon 本机 MCP `loon_status` 读取当前 VPN 会话下行/上行、直连/代理流量、连接数与运行模式，不依赖 LoonMonitor 插件 | `Small / Medium / Large` · 静默刷新 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/LoonPanel)** / **[说明](./LoonPanel/README.md)** |
 | <img src="https://weibo.com/favicon.ico" height="20" /> | **[Weibo](./Weibo)** | 微博热搜小组件 + 热搜原生浏览应用：实时热搜榜（热度角标、前 3 高亮）、深链直达微博国际版 / H5、应用内热搜列表下拉刷新与搜索 WebView 深色适配 | `Small / Medium / Large` · 原生跳转 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/Weibo)** / **[说明](./Weibo/README.md)** |
 | <img src="https://usemagpie.ai/favicon.ico" height="20" /> | **[DailyAIBill](./DailyAIBill)** | 每日 AI 账单：把 magpie 记录的 AI 用量打印成小票。总费用、请求/错误、Token 与缓存命中、连续使用天数，AGENT → 模型两级费用明细与堆叠占比。可配预算进度与汇率 | `Small / Medium / Large` · 小票质感 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/DailyAIBill)** / **[说明](./DailyAIBill/README.md)** |
 | 🔗 | **[应用连接](./应用连接)** | 应用连接：已连接/可连接分类页管理日历、提醒事项、闹钟、通讯录、文件、剪贴板、照片、健康、位置与家庭等 Scripting 原生能力；同一能力注册为交互式 Assistant Tool，可供内置智能体调用 | `App` · `Assistant Tool` · 原生权限 | **[订阅](https://github.com/TomCatXue/Scripting/tree/main/应用连接)** / **[说明](./应用连接/README.md)** |
@@ -63,6 +64,15 @@ Scripting/
 │   ├── tests/         # Node.js 原生回归与单元测试套件
 │   ├── TEMPLATES.md   # 设计版式与卡片模板规范
 │   └── README.md      # 看板参数、配置与多账号口径说明
+├── LoonPanel/         # 脚本 2.1：Loon 流量监控（本机 MCP）
+│   ├── script.json    # 项目配置（含订阅 remoteResource、图标、版本）
+│   ├── index.tsx      # App 设置页（MCP 地址、授权 Key、连接测试）
+│   ├── widget.tsx     # Small / Medium / Large 小组件入口
+│   ├── cards.tsx      # 三种尺寸的 Loon 流量卡片
+│   ├── loon_data.ts   # loon_status 请求、解析、缓存与格式化
+│   ├── app_intents.tsx# 点击刷新 AppIntent
+│   ├── theme.ts       # HIG 动态颜色与字号
+│   └── README.md      # 配置与数据口径说明
 └── Weibo/             # 脚本 3：微博热搜
     ├── script.json    # 项目配置（含订阅 remoteResource、图标、版本）
     ├── index.tsx      # 入口（热搜列表 + 深链跳转）
@@ -160,6 +170,9 @@ node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/wb_direct.test
 node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/data.test.ts"
 node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/render.test.ts"
 node --import "./MutePanel/tests/register.mjs" "./MutePanel/tests/entry.test.ts"
+
+# 运行 LoonPanel 数据层回归测试
+node --import "./LoonPanel/tests/register.mjs" "./LoonPanel/tests/loon_data.test.ts"
 
 # 运行 ParcelPal 签收状态与同步回归测试
 node --import "./ParcelPal/tests/register.mjs" "./ParcelPal/tests/signed_status.test.ts"

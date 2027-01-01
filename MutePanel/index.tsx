@@ -74,15 +74,6 @@ import {
   saveGitHubInterval,
   refreshGitHubData,
   hasGitHubConfigured,
-  loadLoonUrl,
-  saveLoonUrl,
-  loadLoonPluginUrl,
-  saveLoonPluginUrl,
-  loadLoonSubUrl,
-  saveLoonSubUrl,
-  DEFAULT_LOON_URL,
-  refreshLoonData,
-  hasLoonConfigured,
 } from "./data"
 import {
   LEGACY_ACCOUNT_ID,
@@ -205,15 +196,6 @@ function OptionBrandIcon({ id }: { id: string }) {
     return (
       <Image
         systemName="chevron.left.forwardslash.chevron.right"
-        font={{ name: "system", size: 16 }}
-        foregroundStyle="#38BDF8"
-      />
-    )
-  }
-  if (id === "loon") {
-    return (
-      <Image
-        systemName="paperplane.fill"
         font={{ name: "system", size: 16 }}
         foregroundStyle="#38BDF8"
       />
@@ -1043,115 +1025,6 @@ async function configureGitHubSettings() {
   }
 }
 
-/** 配置 Loon 监控（Loon 插件规则分流 + 机场订阅流量双通道结合） */
-async function configureLoonSettings() {
-  const pluginUrl = loadLoonPluginUrl()
-  const subUrl = loadLoonSubUrl()
-
-  const subSummary = subUrl ? "已配置" : "未配置 (无上下行用量)"
-  const pluginSummary = pluginUrl ? (pluginUrl === DEFAULT_LOON_URL ? "本地默认直连" : "已自定义") : "未配置"
-
-  const action = await gActionSheet(
-    `Loon 监控双通道配置\n• Loon 插件：${pluginSummary} (提供规则分流/节点/延迟)\n• 机场订阅：${subSummary} (提供上下行流量/总额)`,
-    [
-      "配置机场订阅链接 (提供累计上下行与剩余流量)",
-      "使用 Loon 本地插件直连 (推荐)",
-      "自定义 Loon 插件 / OpenAPI 地址",
-      "测试双通道连接并立即刷新",
-      "清除机场订阅链接",
-      "清除配置 (恢复默认)",
-      "取消",
-    ]
-  )
-  if (!action || action === "取消") return
-
-  if (action === "配置机场订阅链接 (提供累计上下行与剩余流量)") {
-    const input = await gPrompt(
-      "请输入机场节点订阅链接 (支持包含 subscription-userinfo 响应头的 URL)：\n\n小组件将拉取此链接展示累计上行、下行与剩余流量，并与 Loon 插件的规则分流结合。",
-      subUrl
-    )
-    if (input !== null) {
-      saveLoonSubUrl(input.trim())
-      await refreshLoonData()
-      Widget.reloadAll()
-      await gAlert(
-        input.trim()
-          ? "✓ 已保存机场订阅链接！\n小组件将自动把订阅流量与 Loon 插件的规则分流/节点结合展示。"
-          : "✓ 已清除订阅链接"
-      )
-    }
-  } else if (action === "使用 Loon 本地插件直连 (推荐)") {
-    saveLoonPluginUrl(DEFAULT_LOON_URL)
-    await refreshLoonData()
-    Widget.reloadAll()
-    await gAlert(
-      "✓ 已切换为 Loon 本地插件直连模式！\n\n" +
-        "地址：http://loon.box/api/monitor\n\n" +
-        "请先在 Loon 导入 LoonMonitor 插件（插件 → 右上角 + → URL 导入）：\n" +
-        "https://fastly.jsdelivr.net/gh/TomCatXue/MyCookieCenter@03f2373/loon/LoonMonitor.plugin\n\n" +
-        "导入后点下方「测试双通道连接并立即刷新」确认已接通。"
-    )
-  } else if (action === "自定义 Loon 插件 / OpenAPI 地址") {
-    const input = await gPrompt(
-      "请输入自定义 Loon OpenAPI 或监控插件地址：",
-      pluginUrl || DEFAULT_LOON_URL
-    )
-    if (input !== null) {
-      saveLoonPluginUrl(input.trim())
-      await refreshLoonData()
-      Widget.reloadAll()
-      await gAlert(input.trim() ? "✓ 已保存 Loon 插件接口地址" : "✓ 已恢复默认直连地址")
-    }
-  } else if (action === "测试双通道连接并立即刷新") {
-    const res = await refreshLoonData()
-    // refreshLoonData 永远返回对象，失败时会带上 errorText（即使有历史缓存
-    // 也会标记本次刷新失败）。早期只用 `if (res)` 判断，插件没接通时也弹
-    // 「获取成功」，用户因此无法分辨插件到底有没有工作。
-    const fresh = res.configured && !res.errorText
-    if (fresh) {
-      Widget.reloadAll()
-      const fusionText = res.isFused
-        ? "【双通道融合成功】已同时接通 Loon 规则分流与机场订阅流量！"
-        : res.hasTrafficData
-          ? "【订阅流量已获取】但未连接 Loon 插件（规则分流暂未接通）"
-          : "【Loon 插件已接通】规则分流正常，未配置机场订阅链接（上下行流量待配置）"
-      await gAlert(
-        `✓ Loon 状态获取成功！\n\n` +
-          `${fusionText}\n\n` +
-          `• 运行模式：${res.runningMode}\n` +
-          `• VPN 节点：${res.nodeName || "--"}\n` +
-          `• VPN 出口：${res.vpnIp || "--"} (${res.vpnLocation || "--"})\n` +
-          `• 实时延迟：${res.delayText}\n` +
-          `• 策略组数：${res.policyGroupCount}\n` +
-          `• 累计下行：${res.downloadText}\n` +
-          `• 累计上行：${res.uploadText}\n` +
-          `• 剩余流量：${res.remainingText}\n` +
-          `• 总额：${res.totalText}\n` +
-          `• 订阅到期：${res.resetDaysText}`
-      )
-    } else {
-      await gAlert(
-        "✗ 未能接通 Loon 监控数据\n\n" +
-          `原因：${res.errorText || "LoonMonitor 插件未返回数据"}\n\n` +
-          "排查说明：\n" +
-          "1. 规则分流未显示：请确认 Loon 已开启并启用了 LoonMonitor 插件（直连地址 http://loon.box/api/monitor）；\n" +
-          "2. 插件安装地址：https://fastly.jsdelivr.net/gh/TomCatXue/MyCookieCenter@03f2373/loon/LoonMonitor.plugin\n" +
-          "3. 上下行流量未显示：请在菜单中点击「配置机场订阅链接」填入机场订阅地址。"
-      )
-    }
-  } else if (action === "清除机场订阅链接") {
-    saveLoonSubUrl("")
-    await refreshLoonData()
-    Widget.reloadAll()
-    await gAlert("已清除机场订阅链接！")
-  } else if (action === "清除配置 (恢复默认)") {
-    saveLoonUrl("")
-    await refreshLoonData()
-    Widget.reloadAll()
-    await gAlert("已恢复默认配置！")
-  }
-}
-
 /** BENTO 模块的展示名称 */
 const BENTO_MODULE_LABELS: Record<string, string> = {
   gold: "Au9999 金价",
@@ -1672,23 +1545,6 @@ export default function ConfigView() {
               }}
             />
           </HStack>
-          <HStack spacing={10} alignment="center">
-            <Image
-              systemName="circle.fill"
-              font={{ name: "system", size: 8 }}
-              foregroundStyle="#38BDF8"
-            />
-            <Text font={14} fontWeight="medium">Loon 监控 (分流+订阅融合)</Text>
-            <Spacer />
-            <Button
-              title="配置网络"
-              buttonStyle="bordered"
-              controlSize="mini"
-              action={async () => {
-                await configureLoonSettings()
-              }}
-            />
-          </HStack>
             <HStack spacing={10} alignment="center">
               <Image
                 systemName="square.grid.2x2.fill"
@@ -1745,9 +1601,7 @@ export default function ConfigView() {
                   if (hasCpamp) tasks.push(refreshCpampData().catch((e) => console.log("cpamp err:", e)))
                   tasks.push(refreshVpnData().catch((e) => console.log("vpn err:", e)))
                   tasks.push(refreshFuelData().catch((e) => console.log("fuel err:", e)))
-                  // Loon / 黄金 / GitHub 也要刷新：旧实现漏了这三个，
-                  // 用户点「立即刷新」修不好 Loon 卡片（它依旧吃旧缓存甚至空状态）。
-                  if (hasLoonConfigured()) tasks.push(refreshLoonData().catch((e) => console.log("loon err:", e)))
+                  // 黄金 / GitHub 也要刷新：旧实现漏了这两个。
                   tasks.push(refreshGoldData().catch((e) => console.log("gold err:", e)))
                   if (hasGitHubConfigured()) tasks.push(refreshGitHubData().catch((e) => console.log("gh err:", e)))
 
@@ -1861,7 +1715,6 @@ export default function ConfigView() {
                     if (opt.id === "fuel") return refreshFuelData()
                     if (opt.id === "media") return refreshMediaData()
                     if (opt.id === "github") return refreshGitHubData()
-                    if (opt.id === "loon") return refreshLoonData()
                     return null
                   })()
                   if (prep) await withTimeout(prep, 3000)
