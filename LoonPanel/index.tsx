@@ -7,8 +7,6 @@ import {
   Image,
   Navigation,
   NavigationStack,
-  Picker,
-  RoundedRectangle,
   ScrollView,
   Script,
   SecureField,
@@ -20,11 +18,9 @@ import {
   ZStack,
   useState,
 } from "scripting"
-import { LoonLargeCard, LoonMediumCard, LoonSmallCard } from "./cards"
 import { loonIcon } from "./icon"
 import {
   clearLoonCache,
-  DEFAULT_LOON_DATA,
   fetchLoonSnapshot,
   formatBytes,
   getLoonData,
@@ -333,74 +329,6 @@ function OverviewCard({ data }: { data?: LoonPanelData }) {
   )
 }
 
-function PreviewCard({
-  data,
-  family,
-  onFamily,
-  onNativePreview,
-}: {
-  data: LoonPanelData
-  family: "small" | "medium" | "large"
-  onFamily: (family: "small" | "medium" | "large") => void
-  onNativePreview: () => void
-}) {
-  const box =
-    family === "small"
-      ? { w: 158, h: 158 }
-      : family === "medium"
-        ? { w: 338, h: 158 }
-        : { w: 338, h: 354 }
-  return (
-    <Card spacing={12}>
-      <HStack alignment="center">
-        <Text font={15} fontWeight="semibold" foregroundStyle={THEME.text}>
-          小组件预览
-        </Text>
-        <Spacer />
-        <Text font={11} foregroundStyle={THEME.dim}>
-          与桌面样式同源
-        </Text>
-      </HStack>
-      <Picker
-        label={<Text font={13}>尺寸</Text>}
-        value={family}
-        onChanged={(value: string) => onFamily(value as any)}
-        pickerStyle="segmented"
-      >
-        <Text tag="small">小号</Text>
-        <Text tag="medium">中号</Text>
-        <Text tag="large">大号</Text>
-      </Picker>
-      <VStack frame={{ maxWidth: "infinity", alignment: "center" }} padding={{ top: 6 }}>
-        <VStack
-          frame={{ width: box.w, height: box.h }}
-          background={{ style: THEME.cardBg, shape: RR(24) }}
-          clipShape={RR(24)}
-          overlay={
-            <RoundedRectangle
-              cornerRadius={24}
-              style="continuous"
-              stroke={{
-                shapeStyle: THEME.separator,
-                strokeStyle: { lineWidth: 1 },
-              }}
-            />
-          }
-        >
-          {family === "small" ? (
-            <LoonSmallCard data={data} />
-          ) : family === "medium" ? (
-            <LoonMediumCard data={data} />
-          ) : (
-            <LoonLargeCard data={data} />
-          )}
-        </VStack>
-      </VStack>
-      <Button title="打开系统预览" buttonStyle="bordered" action={onNativePreview} />
-    </Card>
-  )
-}
-
 function ConfigView() {
   const initial = loadMcpConfig()
   const [endpoint, setEndpoint] = useState(initial.endpoint)
@@ -408,7 +336,6 @@ function ConfigView() {
   const [snapshot, setSnapshot] = useState<LoonPanelData | null>(getLoonData())
   const [status, setStatus] = useState("")
   const [busy, setBusy] = useState(false)
-  const [previewFamily, setPreviewFamily] = useState<"small" | "medium" | "large">("medium")
 
   const persist = (patch: { endpoint?: string; token?: string } = {}) =>
     saveMcpConfig(patch.endpoint ?? endpoint, patch.token ?? token)
@@ -478,7 +405,6 @@ function ConfigView() {
   }
 
   const info = snapshot?.ipInfo
-  const previewData = snapshot || DEFAULT_LOON_DATA
 
   return (
     <NavigationStack>
@@ -549,13 +475,17 @@ function ConfigView() {
             </VStack>
 
             <VStack alignment="leading" spacing={8} frame={{ maxWidth: "infinity" }}>
-              <SectionLabel>小组件预览</SectionLabel>
-              <PreviewCard
-                data={previewData}
-                family={previewFamily}
-                onFamily={setPreviewFamily}
-                onNativePreview={() => preview(previewFamily)}
-              />
+              <SectionLabel>系统预览</SectionLabel>
+              <Card spacing={10}>
+                <Text font={12} foregroundStyle={THEME.dim}>
+                  使用系统小组件预览查看实际尺寸；设置页不再内嵌组件。
+                </Text>
+                <HStack spacing={8}>
+                  <Button title="小号" action={() => preview("small")} />
+                  <Button title="中号" action={() => preview("medium")} />
+                  <Button title="大号" action={() => preview("large")} />
+                </HStack>
+              </Card>
             </VStack>
 
             <VStack alignment="leading" spacing={8} frame={{ maxWidth: "infinity" }}>

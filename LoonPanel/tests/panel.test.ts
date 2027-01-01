@@ -9,10 +9,10 @@ const read = (name: string) =>
 
 function testSettingsAndPreview(): void {
   const index = read("index.tsx");
-  assert.ok(index.includes("PreviewCard"), "设置页提供内嵌预览卡片");
-  assert.ok(index.includes("Widget.preview"), "设置页提供组件预览");
-  assert.ok(index.includes("LoonSmallCard") && index.includes("LoonMediumCard") && index.includes("LoonLargeCard"), "内嵌预览复用真实卡片");
-  assert.ok(index.includes('pickerStyle="segmented"'), "预览支持三尺寸切换");
+  assert.ok(index.includes("系统预览"), "设置页提供系统预览入口");
+  assert.ok(index.includes("Widget.preview"), "设置页调用系统组件预览");
+  assert.ok(index.includes('preview("small")') && index.includes('preview("medium")') && index.includes('preview("large")'), "系统预览支持三尺寸");
+  assert.ok(!index.includes("PreviewCard") && !index.includes("LoonSmallCard"), "设置页不再内嵌小组件预览");
   assert.ok(index.includes("节点与纯净度"), "设置页展示节点与纯净度");
   assert.ok(index.includes("PREVIEW_GUARD_KEY"), "设置页写入预览保护标记");
   const widget = read("widget.tsx");
