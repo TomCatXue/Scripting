@@ -67,9 +67,54 @@ async function testIpFailureReturnsNull(): Promise<void> {
   assert.equal(info, null);
 }
 
+function testLocationFormatting(): void {
+  assert.equal(
+    ip.formatIpLocation({
+      country: "日本",
+      regionName: "東京都",
+      city: "東京都",
+    }),
+    "日本 东京都"
+  );
+  assert.equal(
+    ip.formatIpLocation({
+      country: "日本",
+      regionName: "Tokyo",
+      city: "Tokyo",
+    }),
+    "日本 东京都"
+  );
+  assert.equal(
+    ip.formatIpLocation({
+      country: "日本",
+      regionName: "大阪府",
+      city: "大阪市",
+    }),
+    "日本 大阪府"
+  );
+  assert.equal(
+    ip.formatIpLocation({
+      country: "美国",
+      regionName: "加利福尼亚州",
+      city: "圣何塞",
+    }),
+    "美国 加利福尼亚州 圣何塞"
+  );
+  assert.equal(
+    ip.formatIpLocation({
+      country: "中国",
+      regionName: "江苏省",
+      city: "南京",
+    }),
+    "中国 江苏省 南京"
+  );
+  assert.equal(ip.formatIpLocation(null, "日本 东京都"), "日本 东京都");
+}
+
 const tests: [string, () => Promise<void> | void][] = [
   ["IP 归属与纯净度计算", testIpInfoAndPurity],
   ["IP 检测失败返回空", testIpFailureReturnsNull],
+  ["归属地规范化与去重", testLocationFormatting],
 ];
 
 let passed = 0;

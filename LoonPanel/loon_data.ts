@@ -14,7 +14,7 @@ export const MCP_ENDPOINT_KEY = "loon_panel_mcp_endpoint_v1"
 export const MCP_TOKEN_KEY = "loon_panel_mcp_token_v1"
 export const LOON_CACHE_KEY = "loon_panel_cache_v1"
 export const CACHE_TTL_MS = 60 * 1000
-export const MCP_TIMEOUT_SECONDS = 3
+export const MCP_TIMEOUT_SECONDS = 5
 export const MCP_PROTOCOL_VERSION = "2025-06-18"
 
 export type LoonConnections = {
@@ -101,9 +101,18 @@ function removeStorage(key: string): void {
 export function normalizeMcpEndpoint(raw?: string): string {
   let value = String(raw || "").trim()
   if (!value) return DEFAULT_MCP_ENDPOINT
-  if (!/^https?:\/\//i.test(value)) value = "http://" + value
+  if (!/^https?:\/\//i.test(value)) {
+    const authority = value.split(/[/?#]/, 1)[0].replace(/^.*@/, "")
+    const host = authority.startsWith("[")
+      ? authority.slice(1, authority.indexOf("]"))
+      : authority.replace(/:\d+$/, "")
+    const tailscaleHost = /(?:^|\.)(?:ts\.net|beta\.tailscale\.net)$/i.test(host)
+    value = `${tailscaleHost ? "https" : "http"}://${value}`
+  }
   if (/^https?:\/\/[^/?#]+\/?$/i.test(value)) {
     value = value.replace(/\/+$/g, "") + "/mcp"
+  } else {
+    value = value.replace(/\/+$/g, "")
   }
   return value
 }
@@ -536,7 +545,7 @@ export async function callMcpTool(
       }),
     })
   } catch {
-    throw new Error("无法连接本机 Loon MCP，请检查开关、端口与地址")
+    throw new Error("无法连接 Loon MCP，请检查开关、地址、端口与 Tailscale 状态")
   }
 
   if (response.status === 401 || response.status === 403) {

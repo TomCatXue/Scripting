@@ -12,6 +12,7 @@ import {
 } from "scripting"
 import { RefreshLoonPanelIntent } from "./app_intents"
 import { loonIcon } from "./icon"
+import { formatIpLocation } from "./ip_data"
 import {
   formatBytes,
   flowModeText,
@@ -112,11 +113,7 @@ function nodeIp(data: LoonPanelData): string {
 }
 
 function nodeLocation(data: LoonPanelData): string {
-  const info = data.ipInfo
-  const location = [info?.country, info?.regionName, info?.city]
-    .filter(Boolean)
-    .join(" ")
-  return location || data.vpnLocation || "--"
+  return formatIpLocation(data.ipInfo, data.vpnLocation)
 }
 
 function IpStrip({ data, compact = false }: { data: LoonPanelData; compact?: boolean }) {

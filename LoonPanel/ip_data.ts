@@ -83,6 +83,54 @@ const IP_CACHE_KEY = "loon_panel_ip_cache_v1"
 const IP_CACHE_TTL_MS = 5 * 60 * 1000
 const IP_CACHE_STALE_MS = 30 * 60 * 1000
 
+const LOCATION_ALIASES: Record<string, string> = {
+  "東京": "东京都",
+  "東京都": "东京都",
+  "东京": "东京都",
+  "东京都": "东京都",
+  "tokyo": "东京都",
+  "tokyo metropolis": "东京都",
+  "tokyo-to": "东京都",
+}
+
+function cleanLocationPart(value: any): string {
+  return String(value || "")
+    .replace(/[\u3000\s]+/g, " ")
+    .trim()
+}
+
+function normalizeLocationPart(value: any): string {
+  const cleaned = cleanLocationPart(value)
+  if (!cleaned) return ""
+  return LOCATION_ALIASES[cleaned.toLowerCase()] || cleaned
+}
+
+function locationKey(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s·・._-]+/g, "")
+    .replace(/(都|府|县|県|省|州|市)$/u, "")
+}
+
+export function formatIpLocation(
+  info?: Pick<LoonIpInfo, "country" | "regionName" | "city"> | null,
+  fallback?: string
+): string {
+  const parts: string[] = []
+  const seen = new Set<string>()
+  for (const raw of [info?.country, info?.regionName, info?.city]) {
+    const value = normalizeLocationPart(raw)
+    if (!value) continue
+    const key = locationKey(value)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    parts.push(value)
+  }
+  if (parts.length) return parts.join(" ")
+  return cleanLocationPart(fallback) || "--"
+}
+
 function readCache(): LoonIpInfo | null {
   try {
     const value =

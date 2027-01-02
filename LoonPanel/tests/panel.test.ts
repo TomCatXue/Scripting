@@ -15,6 +15,7 @@ function testSettingsAndPreview(): void {
   assert.ok(!index.includes("PreviewCard") && !index.includes("LoonSmallCard"), "设置页不再内嵌小组件预览");
   assert.ok(index.includes("节点与纯净度"), "设置页展示节点与纯净度");
   assert.ok(index.includes("PREVIEW_GUARD_KEY"), "设置页写入预览保护标记");
+  assert.ok(index.includes("Tailscale"), "设置页说明 Tailscale 地址");
   const widget = read("widget.tsx");
   assert.ok(widget.includes("isPreviewSession"), "组件识别预览态");
   assert.ok(widget.includes("if (!previewing) Script.exit()"), "预览态不提前退出脚本");
@@ -39,9 +40,14 @@ function testTrafficNodeAndIcon(): void {
 
 function testIpReference(): void {
   const ip = read("ip_data.ts");
+  const cards = read("cards.tsx");
+  const index = read("index.tsx");
   assert.ok(ip.includes("ipwho.is"), "使用 HTTPS IP 地理源");
   assert.ok(ip.includes("calculateIpData"), "计算风险与纯净度");
   assert.ok(ip.includes("purityValue"), "输出纯净度字段");
+  assert.ok(ip.includes("formatIpLocation"), "统一归属地格式化");
+  assert.ok(cards.includes("formatIpLocation"), "小组件使用归属地规范化");
+  assert.ok(index.includes("formatIpLocation"), "设置页使用归属地规范化");
 }
 
 const tests: [string, () => void][] = [

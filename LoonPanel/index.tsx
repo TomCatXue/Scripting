@@ -29,6 +29,7 @@ import {
   testMcpConnection,
   type LoonPanelData,
 } from "./loon_data"
+import { formatIpLocation } from "./ip_data"
 import { THEME, formatTime } from "./theme"
 
 const RR = (radius: number) => ({
@@ -67,11 +68,7 @@ function purityPaint(riskValue?: number): any {
 }
 
 function nodeLocation(data?: LoonPanelData): string {
-  const info = data?.ipInfo
-  const location = [info?.country, info?.regionName, info?.city]
-    .filter(Boolean)
-    .join(" ")
-  return location || data?.vpnLocation || "--"
+  return formatIpLocation(data?.ipInfo, data?.vpnLocation)
 }
 
 function Card({
@@ -438,8 +435,16 @@ function ConfigView() {
                     setEndpoint(value)
                     persist({ endpoint: value })
                   }}
-                  prompt="http://127.0.0.1:9270/mcp"
+                  prompt="局域网 / Tailscale 地址"
                 />
+                <Text
+                  font={11}
+                  foregroundStyle={THEME.dim}
+                  lineLimit={3}
+                  padding={{ leading: 40, trailing: 6, bottom: 4 }}
+                >
+                  {"换 Wi-Fi 时建议填 Tailscale HTTPS 地址（https://设备名.tailnet.ts.net/mcp）；.ts.net 会自动补全 HTTPS 与 /mcp。"}
+                </Text>
                 <VStack padding={{ leading: 40 }}>
                   <Divider />
                 </VStack>
@@ -470,7 +475,7 @@ function ConfigView() {
                 ) : null}
               </Card>
               <Text font={11} foregroundStyle={THEME.dim}>
-                在 Loon → AI / MCP 开启本机服务，默认端口 9270；授权 Key 只保存在钥匙串。
+                在 Loon → AI / MCP 开启服务；支持本机、局域网与 Tailscale MagicDNS，授权 Key 只保存在钥匙串。
               </Text>
             </VStack>
 
@@ -549,7 +554,7 @@ function ConfigView() {
 
             <VStack spacing={5} frame={{ maxWidth: "infinity", alignment: "center" }} padding={{ top: 6 }}>
               <Text font={11} foregroundStyle={THEME.dim}>
-                LoonPanel 1.1.0 · 本机 MCP 与独立 IP 检测
+                LoonPanel 1.1.1 · 本机 / Tailscale MCP 与独立 IP 检测
               </Text>
               <Text font={11} foregroundStyle={THEME.dim}>
                 当前下行/上行是 VPN 会话流量，重连后归零；不读取机场套餐额度。

@@ -36,6 +36,26 @@ function testFormatters(): void {
   assert.equal(data.flowModeText("direct"), "全局直连");
   assert.equal(data.proxyModeText("http_proxy_tun"), "HTTP 代理 + TUN");
   assert.equal(data.normalizeMcpEndpoint("127.0.0.1:9270/"), "http://127.0.0.1:9270/mcp");
+  assert.equal(
+    data.normalizeMcpEndpoint("loon.tailnet-example.ts.net"),
+    "https://loon.tailnet-example.ts.net/mcp"
+  );
+  assert.equal(
+    data.normalizeMcpEndpoint("loon.tailnet-example.ts.net/mcp/"),
+    "https://loon.tailnet-example.ts.net/mcp"
+  );
+  assert.equal(
+    data.normalizeMcpEndpoint("https://loon.tailnet-example.ts.net/"),
+    "https://loon.tailnet-example.ts.net/mcp"
+  );
+  assert.equal(
+    data.normalizeMcpEndpoint("100.103.73.79:9270"),
+    "http://100.103.73.79:9270/mcp"
+  );
+  assert.equal(
+    data.normalizeMcpEndpoint("http://100.103.73.79:9270/mcp"),
+    "http://100.103.73.79:9270/mcp"
+  );
 }
 
 function testParseNestedStatus(): void {
@@ -215,6 +235,27 @@ async function testConnectionOverride(): Promise<void> {
   assert.equal(result.data?.flowMode, "proxy")
 }
 
+async function testTailscaleConnection(): Promise<void> {
+  resetGlobals()
+  let seen: any
+  setMockFetch(async (url: string, init: any) => {
+    seen = { url, init }
+    return jsonRpcResponse({
+      flowMode: "rule",
+      downloadBytes: 10,
+      uploadBytes: 20,
+    })
+  })
+  const result = await data.testMcpConnection(
+    "loon.tailnet-example.ts.net",
+    "tailscale-key"
+  )
+  assert.equal(result.ok, true)
+  assert.equal(seen.url, "https://loon.tailnet-example.ts.net/mcp")
+  assert.equal(seen.init.allowInsecureRequest, false)
+  assert.equal(seen.init.headers.Authorization, "Bearer tailscale-key")
+}
+
 function testNoPluginDependency(): void {
   const files = [
     "../loon_data.ts",
@@ -252,6 +293,7 @@ const tests: [string, () => Promise<void> | void][] = [
   ["未配置提示", testMissingConfig],
   ["loon_request_stats 兜底流量", testRequestStatsFallback],
   ["测试连接使用临时配置", testConnectionOverride],
+  ["Tailscale MagicDNS HTTPS 连接", testTailscaleConnection],
   ["不依赖 loon.box 与旧插件", testNoPluginDependency],
   ["空状态响应拒绝解析", testInvalidStatusThrows],
 ]

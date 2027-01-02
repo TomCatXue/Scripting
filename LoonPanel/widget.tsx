@@ -12,7 +12,7 @@ import {
 import { THEME, HIG_FONT } from "./theme"
 
 const RELOAD_MS = 15 * 60 * 1000
-const REFRESH_TIMEOUT_MS = 3000
+const REFRESH_TIMEOUT_MS = 10000
 const PREVIEW_GUARD_KEY = "loon_panel_preview_guard_v1"
 const PREVIEW_GUARD_TTL_MS = 10 * 60 * 1000
 

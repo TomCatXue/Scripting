@@ -15,8 +15,8 @@
     "zh-Hans": "Loon 流量监控"
   },
   "runInApp": true,
-  "version": "1.1.0",
-  "description": "Loon 流量监控：通过本机 MCP 读取当前 VPN 会话流量、连接数、运行模式，并检测出口 IP、归属地与纯净度；不依赖 LoonMonitor 插件。",
+  "version": "1.1.1",
+  "description": "Loon 流量监控：通过 Loon MCP（本机 / 局域网 / Tailscale）读取当前 VPN 会话流量、连接数、运行模式，并检测出口 IP、归属地与纯净度；不依赖 LoonMonitor 插件。",
   "contributors": [],
   "author": {
     "email": null,
@@ -26,7 +26,7 @@
   "intentInputTypes": [],
   "entry": "index.tsx",
   "localizedDescriptions": {
-    "zh": "Loon 流量监控：通过本机 MCP 读取当前 VPN 会话流量、连接数、运行模式，并检测出口 IP、归属地与纯净度；不依赖 LoonMonitor 插件。",
-    "en": "Loon traffic monitor backed by local MCP, showing current VPN session traffic, connections, mode, exit IP, location and purity without a Loon plugin."
+    "zh": "Loon 流量监控：通过 Loon MCP（本机 / 局域网 / Tailscale）读取当前 VPN 会话流量、连接数、运行模式，并检测出口 IP、归属地与纯净度；不依赖 LoonMonitor 插件。",
+    "en": "Loon traffic monitor backed by Loon MCP over local, LAN or Tailscale, showing current VPN session traffic, connections, mode, exit IP, location and purity without a Loon plugin."
   }
 }
